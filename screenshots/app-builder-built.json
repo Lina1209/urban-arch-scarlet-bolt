@@ -1,0 +1,41 @@
+{
+  "url": "http://127.0.0.1:8081/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Перевод документов — Mirror-info",
+      "hasCanvas": false,
+      "bodyTextLen": 1475,
+      "bodyTextHash": "43345939fd79c05f18f7c74b961733cbb3fda948224fa174c3aa02cb32dd2e9c",
+      "bodyTextPrefix": "Mirror-info транслятор и читалка Перевод Читалка Расчёт Кабинет ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Перевод документов — Mirror-info",
+      "hasCanvas": false,
+      "bodyTextLen": 1475,
+      "bodyTextHash": "43345939fd79c05f18f7c74b961733cbb3fda948224fa174c3aa02cb32dd2e9c",
+      "bodyTextPrefix": "Mirror-info транслятор и читалка Перевод Читалка Расчёт Кабинет ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-built.json",
+  "divergesFromBaseline": true,
+  "baselineReasons": [
+    "desktop: body text changed (644 -> 1475 chars, hash mismatch)",
+    "mobile: body text changed (644 -> 1475 chars, hash mismatch)"
+  ]
+}

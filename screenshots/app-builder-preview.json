@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Перевод документов — Mirror-info",
+      "hasCanvas": false,
+      "bodyTextLen": 644,
+      "bodyTextHash": "d8f167f71bc0413c953bb746e63dbde3c87afbc94086ff799269a9382212bdd2",
+      "bodyTextPrefix": "Mirror-info транслятор и читалка Перевод Читалка Расчёт Кабинет ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Перевод документов — Mirror-info",
+      "hasCanvas": false,
+      "bodyTextLen": 644,
+      "bodyTextHash": "d8f167f71bc0413c953bb746e63dbde3c87afbc94086ff799269a9382212bdd2",
+      "bodyTextPrefix": "Mirror-info транслятор и читалка Перевод Читалка Расчёт Кабинет ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}
