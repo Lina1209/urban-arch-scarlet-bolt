@@ -20,9 +20,11 @@ import {
 import { renderInstallPage } from "./grok-pwa-plugin.mjs";
 
 const TEMPLATE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const GENERIC_ROOT = mkdtempSync(join(tmpdir(), "grok-pwa-generic-"));
 
-// Keep generic injector tests independent of this app's custom Mirror-info branding.
-const injectGrokPwaHead = (html, ctx = {}) => injectGrokPwaHeadRaw(html, { site: {}, ...ctx });
+// Keep generic injector tests independent of this app's custom card and branding.
+const injectGrokPwaHead = (html, ctx = {}) =>
+  injectGrokPwaHeadRaw(html, { cwd: GENERIC_ROOT, site: {}, ...ctx });
 
 test("injects before </head>", () => {
   const out = injectGrokPwaHead("<html><head><title>x</title></head><body></body></html>");
@@ -373,7 +375,7 @@ test("injects into documents with no head element", () => {
 });
 
 test("streaming injector matches </HEAD> case-insensitively", () => {
-  const injector = createHeadInjector({ appName: "Wild Race" });
+  const injector = createHeadInjector({ appName: "Wild Race", cwd: GENERIC_ROOT, site: {} });
   const chunks = [
     ...injector.push("<html><HEAD><title>x</title></HE"),
     ...injector.push("AD><body>hello</body></html>"),
