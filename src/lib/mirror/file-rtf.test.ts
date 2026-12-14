@@ -38,7 +38,7 @@ test("RTF parser reads Unicode control words and restores the uc fallback count"
 });
 
 test("RTF export preserves binary picture bytes exactly", () => {
-  const prefix = new TextEncoder().encode(String.raw`{\\rtf1\\ansi{\\pict\\bin4 `);
+  const prefix = new TextEncoder().encode(String.raw`{\rtf1\ansi{\pict\bin4 `);
   const binary = Uint8Array.of(0, 255, 17, 34);
   const suffix = new TextEncoder().encode("}Hello}");
   const source = new Uint8Array(prefix.length + binary.length + suffix.length);
