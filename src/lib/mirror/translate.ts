@@ -77,7 +77,7 @@ export function splitForMemory(text: string) {
 }
 
 export const engines = {
-  open: { id: "open", label: "Свой Argos EN↔RU + резерв MyMemory", ready: true },
+  open: { id: "open", label: "Argos EN→RU + MyMemory RU→EN/резерв", ready: true },
   google: { id: "google", label: "Google Переводчик", ready: false },
 } as const;
 
