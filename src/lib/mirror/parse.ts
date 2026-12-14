@@ -153,7 +153,6 @@ async function readPdf(buf: ArrayBuffer, onProgress: (label: string) => void, fo
   pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
   const parts: string[] = [];
-  let ocrPages = 0;
   for (let i = 1; i <= pdf.numPages; i++) {
     onProgress(`Читаем PDF, страница ${i} из ${pdf.numPages}`);
     const page = await pdf.getPage(i);
@@ -168,7 +167,6 @@ async function readPdf(buf: ArrayBuffer, onProgress: (label: string) => void, fo
       page.cleanup?.();
       continue;
     }
-    ocrPages += 1;
     onProgress(`Распознаём скан, страница ${i} из ${pdf.numPages}`);
     const viewport = page.getViewport({ scale: 1.4 });
     const canvas = document.createElement("canvas");
