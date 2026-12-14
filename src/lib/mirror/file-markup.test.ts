@@ -155,7 +155,7 @@ describe("RTF format-preserving translation", () => {
   });
 
   it("encodes supplementary Unicode characters as UTF-16 surrogate pairs", () => {
-    assert.equal(encodeRtfText("😀"), "\\\\u-10179?\\\\u-8704?");
+    assert.equal(encodeRtfText("😀"), String.raw`\u-10179?\u-8704?`);
   });
 
   it("decodes legacy RTF hex bytes using the declared Windows code page", () => {
