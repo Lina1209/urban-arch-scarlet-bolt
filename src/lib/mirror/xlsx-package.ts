@@ -97,7 +97,7 @@ async function translateXlsx(
   }
 
   const sheetPaths = Object.keys(zip.files).filter(
-    (name) => !zip.files[name].dir && /^xl\\/worksheets\\/sheet\\d+\\.xml$/i.test(name),
+    (name) => !zip.files[name].dir && /^xl\/worksheets\/sheet\d+\.xml$/i.test(name),
   );
   for (const name of sheetPaths) {
     const entry = zip.file(name);
