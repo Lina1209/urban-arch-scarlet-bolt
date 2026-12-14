@@ -1,12 +1,83 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
 const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:8081";
-let preview = null;
 let previewLogs = "";
+let previewStarted = false;
 let browser = null;
+
+async function runPreviewCommand(action) {
+  const child = spawn(process.execPath, ["scripts/preview.mjs", action], { stdio: ["ignore", "pipe", "pipe"] });
+  let output = "";
+  child.stdout.on("data", (chunk) => { output += chunk.toString(); });
+  child.stderr.on("data", (chunk) => { output += chunk.toString(); });
+  const code = await new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", resolve);
+  });
+  previewLogs += output;
+  if (code !== 0) {
+    try {
+      previewLogs += readFileSync(".grok/preview.log", "utf8");
+    } catch {
+      // The helper may fail before it creates a log file.
+    }
+    throw new Error(`Preview helper (${action}) exited with code ${code}.\n${previewLogs}`);
+  }
+  return output;
+}
+
+async function startPreview() {
+  const output = await runPreviewCommand("restart");
+  previewStarted = true;
+  process.stdout.write(output);
+  const response = await fetch(baseUrl, { method: "HEAD", signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error(`Production preview health check returned HTTP ${response.status}`);
+  process.stdout.write(`Production preview healthy at ${baseUrl} (HTTP ${response.status}).\n`);
+}
+
+async function stopPreview() {
+  if (!previewStarted) return;
+  try {
+    const output = await runPreviewCommand("stop");
+    process.stdout.write(output);
+  } finally {
+    previewStarted = false;
+  }
+}mport assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright";
+
+const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:8081";
+let previewLogs = "";
+let previewStarted = false;
+let browser = null;
+
+async function runPreviewCommand(action) {
+  const child = spawn(process.execPath, ["scripts/preview.mjs", action], { stdio: ["ignore", "pipe", "pipe"] });
+  let output = "";
+  child.stdout.on("data", (chunk) => { output += chunk.toString(); });
+  child.stderr.on("data", (chunk) => { output += chunk.toString(); });
+  const code = await new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", resolve);
+  });
+  previewLogs += output;
+  if (code !== 0) {
+    try {
+      previewLogs += readFileSync(".grok/preview.log", "utf8");
+    } catch {
+      // The helper may fail before it creates a log file.
+    }
+    throw new Error(`Preview helper (${action}) exited with code ${code}.\n${previewLogs}`);
+  }
+  return output;
+}
 
 async function startPreview() {
   preview = spawn("npm", ["run", "preview"], { stdio: ["ignore", "pipe", "pipe"] });
