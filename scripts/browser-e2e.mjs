@@ -66,7 +66,11 @@ async function inspectViewport(name, viewport) {
   );
 
   if (name === "desktop") {
-    await page.locator('input[type="file"]').first().setInputFiles({
+    await page.getByText("Загрузить файл", { exact: true }).waitFor({ state: "visible" });
+    const chooserPromise = page.waitForEvent("filechooser", { timeout: 10_000 });
+    await page.getByText("Загрузить файл", { exact: true }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
       name: "mirror-smoke.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("A short browser upload test.\nSecond paragraph."),
