@@ -124,7 +124,18 @@ export async function translatePiece(text: string, source: string, target: strin
     error.name = "AbortError";
     throw error;
   }
+  if (source === "auto" && (target === "en" || target === "ru")) {
+    try {
+      return await translateWithOwnedEngine({ data: { text, source: "auto", target } });
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
+      const detected = detectLang(text);
+      if (detected === target) return text;
+      return myMemory(text, detected, target, signal);
+    }
+  }
   const src = source === "auto" ? detectLang(text) : source;
+  if (src === target) return text;
   const translated = await translateChunk(text, src, target, "open", signal);
   if (signal?.aborted) {
     const error = new Error("Перевод остановлен.");
@@ -133,6 +144,7 @@ export async function translatePiece(text: string, source: string, target: strin
   }
   return translated;
 }
+
 
 export type TranslationResult = {
   text: string;
