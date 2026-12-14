@@ -62,16 +62,4 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Desktop and mobile browser smoke
-        run: |
-          npm run preview > /tmp/mirror-preview.log 2>&1 &
-          preview_pid=$!
-          trap 'kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:8081/ > /dev/null; then
-              node scripts/browser-e2e.mjs
-              exit $?
-            fi
-            sleep 1
-          done
-          cat /tmp/mirror-preview.log
-          exit 1
+        run: node scripts/browser-e2e.mjs
