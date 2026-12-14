@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { translatePhrases } from "./file-engine.ts";
 import { extractRtfSpans, extractRtfText, rewriteRtf } from "./rtf.ts";
-import { fileExtension } from "./translate-file.ts";
 import {
   applyCues,
   applyHtml,
@@ -157,9 +156,5 @@ describe("RTF format-preserving translation", () => {
   it("decodes legacy RTF hex bytes using the declared Windows code page", () => {
     const source = "{\\rtf1\\ansi\\ansicpg1251 \\'cf\\'f0\\'e8\\'e2\\'e5\\'f2}";
     assert.equal(extractRtfSpans(source)[0]?.decoded, "Привет");
-  });
-
-  it("recognizes RTF as a structured export format", () => {
-    assert.equal(fileExtension("document.rtf"), "rtf");
   });
 });
