@@ -245,12 +245,11 @@ export async function translateDocument(
   const dictFor = (phrases: string[]) => translatePhrases(phrases, charLimit, translatePieces, onProgress, signal);
 
   if (ext === "rtf") {
-    const source = decodeRtfBytes(data);
-    const harvested = harvestRtf(source);
+    const harvested = harvestRtf(data);
     if (!harvested.phrases.length) throw new Error("В RTF не найдено видимого текста для перевода.");
     const dict = await dictFor(harvested.phrases);
     const translated = applyRtf(harvested.parts, dict);
-    const output = new TextEncoder().encode(translated);
+    const output = translated;
     const preview = harvested.phrases.map((item) => dict.get(item) ?? item).join("\n\n");
     return {
       blob: new Blob([output], { type: MIME.rtf }),
