@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
@@ -33,6 +33,8 @@ async function runPreviewCommand(action) {
 }
 
 async function startPreview() {
+  mkdirSync(".grok", { recursive: true });
+  writeFileSync(".grok/preview.log", "");
   const output = await runPreviewCommand("restart");
   previewStarted = true;
   process.stdout.write(output);
