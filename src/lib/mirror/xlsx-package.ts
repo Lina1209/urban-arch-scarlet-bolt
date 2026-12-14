@@ -3,7 +3,7 @@ import { translateDocument } from "./translate";
 
 const JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const WORD_XML = "http://www.w3.org/XML/1998/namespace";
+const XML_NS = "http://www.w3.org/XML/1998/namespace";
 
 type ZipEntry = { async: (type: "string") => Promise<string> };
 type ZipArchive = {
@@ -60,8 +60,8 @@ async function translateContainer(
   const translated = await translateCell(original.trim());
   if (!translated.trim()) throw new Error(`Перевод Excel-фрагмента ${count} пустой. Исходная книга не изменена.`);
   nodes[0].textContent = preserveOuterWhitespace(original, translated);
-  if (/^\\s|\\s$/.test(nodes[0].textContent ?? "")) {
-    nodes[0].parentElement?.setAttributeNS(WORD_XML, "xml:space", "preserve");
+  if (/^\s|\s$/.test(nodes[0].textContent ?? "")) {
+    nodes[0].parentElement?.setAttributeNS(XML_NS, "xml:space", "preserve");
   }
   for (const node of nodes.slice(1)) node.textContent = "";
   return translated.trim();
@@ -116,7 +116,7 @@ async function translateXlsx(
   if (!count || !output.length) throw new Error("В XLSX не найдено текстовых ячеек для перевода.");
   onProgress("Собираем XLSX, сохраняя формулы, стили, листы и вложенные ресурсы");
   const blob = await zip.generateAsync({ type: "blob", mimeType: XLSX_MIME });
-  return { blob, text: output.join("\\n"), cells: output.length };
+  return { blob, text: output.join("\n"), cells: output.length };
 }
 
 export async function translateXlsxWithMirror(
