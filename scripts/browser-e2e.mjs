@@ -13,23 +13,31 @@ async function startPreview() {
   preview.stdout.on("data", (chunk) => { previewLogs += chunk.toString(); });
   preview.stderr.on("data", (chunk) => { previewLogs += chunk.toString(); });
 
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  let lastResponse = "no HTTP response";
+  for (let attempt = 0; attempt < 30; attempt += 1) {
     if (preview.exitCode !== null) {
       throw new Error(`Production preview exited early (code ${preview.exitCode}).\n${previewLogs}`);
     }
     try {
-      const response = await fetch(baseUrl, { signal: AbortSignal.timeout(1500) });
+      const response = await fetch(baseUrl, { signal: AbortSignal.timeout(1000) });
+      const body = await response.text();
+      lastResponse = `HTTP ${response.status}: ${body.slice(0, 180)}`;
       if (response.ok) {
-        await delay(300);
-        const confirmation = await fetch(baseUrl, { signal: AbortSignal.timeout(1500) });
-        if (confirmation.ok) return;
+        await delay(250);
+        const confirmation = await fetch(baseUrl, { signal: AbortSignal.timeout(1000) });
+        const confirmationBody = await confirmation.text();
+        lastResponse = `HTTP ${confirmation.status}: ${confirmationBody.slice(0, 180)}`;
+        if (confirmation.ok) {
+          process.stdout.write(`Production preview ready at ${baseUrl}.\n`);
+          return;
+        }
       }
-    } catch {
-      // The preview server may need another moment to bind its port.
+    } catch (error) {
+      lastResponse = error?.message || String(error);
     }
-    await delay(1000);
+    await delay(500);
   }
-  throw new Error(`Production preview did not become ready.\n${previewLogs}`);
+  throw new Error(`Production preview did not become ready (${lastResponse}).\n${previewLogs}`);
 }
 
 async function stopPreview() {
@@ -93,7 +101,9 @@ try {
   await startPreview();
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   const desktop = await inspectViewport("desktop", { width: 1280, height: 800 });
+  process.stdout.write("Desktop smoke passed.\n");
   const mobile = await inspectViewport("mobile", { width: 390, height: 844 });
+  process.stdout.write("Mobile reader smoke passed.\n");
   process.stdout.write(JSON.stringify({ ok: true, baseUrl, viewports: [desktop, mobile] }, null, 2) + "\n");
 } catch (error) {
   process.stderr.write(`Browser smoke failed: ${error?.stack || error}\n`);
