@@ -50,17 +50,19 @@ function backgroundAround(ctx: CanvasRenderingContext2D, box: Box): Rgb | null {
     [x0 - pad, y1 + pad], [x1 + pad, y1 + pad],
   ];
   const samples: Rgb[] = [];
+  const alphas: number[] = [];
   try {
     for (const [px, py] of points) {
       const x = Math.round(clamp(px, 0, ctx.canvas.width - 1));
       const y = Math.round(clamp(py, 0, ctx.canvas.height - 1));
       const pixel = ctx.getImageData(x, y, 1, 1).data;
       samples.push([pixel[0], pixel[1], pixel[2]]);
+      alphas.push(pixel[3]);
     }
   } catch {
     return null;
   }
-  if (!isUniformBackground(samples)) return null;
+  if (!isUniformBackground(samples) || alphas.some((alpha) => alpha < 240)) return null;
   return [0, 1, 2].map((channel) => Math.round(samples.reduce((sum, item) => sum + item[channel], 0) / samples.length)) as Rgb;
 }
 
@@ -92,8 +94,6 @@ function paintTranslatedLine(ctx: CanvasRenderingContext2D, box: Box, translated
   const bottom = clamp(box.y + box.height + padY, 0, ctx.canvas.height);
   const width = right - x, height = bottom - y;
   if (width < 4 || height < 6) return false;
-  ctx.fillStyle = `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})`;
-  ctx.fillRect(x, y, width, height);
   const luminance = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255;
   ctx.fillStyle = luminance > 0.58 ? "#171512" : "#fffaf0";
   ctx.direction = rtl ? "rtl" : "ltr";
@@ -109,6 +109,9 @@ function paintTranslatedLine(ctx: CanvasRenderingContext2D, box: Box, translated
     fontSize -= 0.5;
   }
   if (!rows.length || rows.length > 2 || rows.length * fontSize * 1.05 > height * 0.94) return false;
+  ctx.fillStyle = `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})`;
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = luminance > 0.58 ? "#171512" : "#fffaf0";
   const lineHeight = fontSize * 1.05;
   let baseline = y + (height - rows.length * lineHeight) / 2 + lineHeight / 2;
   const anchor = rtl ? right - padX : x + padX;
