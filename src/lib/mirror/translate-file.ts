@@ -57,7 +57,7 @@ const MIME: Record<string, string> = {
   epub: "application/epub+zip",
   fb2: "application/x-fictionbook+xml;charset=utf-8",
   fb2zip: "application/zip",
-  rtf: "application/rtf;charset=utf-8",
+  rtf: "application/rtf",
   html: "text/html;charset=utf-8",
   htm: "text/html;charset=utf-8",
   txt: "text/plain;charset=utf-8",
@@ -92,7 +92,7 @@ export function unsupportedReason(name: string): string | null {
     return "Старый формат Office не разбирается. Сохраните файл как DOCX, XLSX или PPTX.";
   }
   if (/\.rtf$/i.test(name)) return "RTF пока не поддерживается. Сохраните документ как DOCX.";
-  return "Этот формат не разбирается. Подходят PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, HTML, TXT, MD, CSV, JSON, SRT и VTT.";
+  return "Этот формат не разбирается. Подходят PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, RTF, HTML, TXT, MD, CSV, JSON, SRT и VTT.";
 }
 
 export function translatedName(name: string, lang: string): string {
