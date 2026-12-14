@@ -46,5 +46,5 @@ test("Excel extraction ignores empty rows and empty sheets", () => {
 
 test("structured export preserves whitespace surrounding translated paragraphs", () => {
   assert.equal(preserveOuterWhitespace("  original paragraph  ", " translated paragraph "), "  translated paragraph  ");
-  assert.equal(preserveOuterWhitespace("\\n\\ttext", "new text"), "\\n\\tnew text");
+  assert.equal(preserveOuterWhitespace("\n\ttext", "new text"), "\n\tnew text");
 });
