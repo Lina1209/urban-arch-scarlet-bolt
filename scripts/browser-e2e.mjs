@@ -121,7 +121,15 @@ async function inspectViewport(name, viewport) {
       buffer: Buffer.from("A short browser upload test.\nSecond paragraph."),
     });
     process.stdout.write("desktop: test file supplied to upload input.\n");
-    await page.getByText("Файл: mirror-smoke.txt", { exact: true }).waitFor();
+    try {
+      await page.getByText("Файл: mirror-smoke.txt", { exact: true }).waitFor({ timeout: 10_000 });
+    } catch {
+      const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 2400);
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(
+        `Desktop upload did not finish. Body: ${body}. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}`,
+      );
+    }
     process.stdout.write("desktop: file extraction completed.\n");
   }
 
