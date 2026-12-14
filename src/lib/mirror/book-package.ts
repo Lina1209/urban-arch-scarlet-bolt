@@ -127,14 +127,14 @@ async function translateEpub(
   const containerFile = zip.file("META-INF/container.xml");
   if (!containerFile) throw new Error("В EPUB нет META-INF/container.xml.");
   const container = parseXml(String(await containerFile.async("string")), "META-INF/container.xml");
-  const rootPath = container.getElementsByTagName("rootfile")[0]?.getAttribute("full-path");
+  const rootPath = container.getElementsByTagNameNS("*", "rootfile")[0]?.getAttribute("full-path");
   if (!rootPath) throw new Error("В EPUB не найден корневой OPF-файл.");
   const opfFile = zip.file(rootPath);
   if (!opfFile) throw new Error("Не удалось открыть OPF-файл EPUB.");
   const opf = parseXml(String(await opfFile.async("string")), rootPath);
   const base = rootPath.split("/").slice(0, -1).join("/");
   const manifest = new Map<string, string>();
-  for (const item of [...opf.getElementsByTagName("item")]) {
+  for (const item of [...opf.getElementsByTagNameNS("*", "item")]) {
     const id = item.getAttribute("id");
     const href = item.getAttribute("href");
     const media = item.getAttribute("media-type") || "";
