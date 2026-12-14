@@ -5,10 +5,11 @@ const JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
 const XHTML_MIME = "application/epub+zip";
 const ZIP_MIME = "application/zip";
 const FB2_MIME = "application/x-fictionbook+xml";
+const ODT_MIME = "application/vnd.oasis.opendocument.text";
 const BLOCKS = new Set([
   "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "td", "th",
   "figcaption", "caption", "dt", "dd", "blockquote", "div", "section", "article", "main", "subtitle",
-  "text-author", "date", "v",
+  "text-author", "date", "v", "h", "list-item",
 ]);
 const SKIP = new Set(["script", "style", "svg", "math", "code", "pre"]);
 
@@ -73,7 +74,7 @@ function hasNestedBlock(element: Element) {
 
 async function translateMarkup(
   xml: string,
-  kind: "epub" | "fb2",
+  kind: "epub" | "fb2" | "odt",
   translateBlock: TranslateBlock,
   onProgress: (label: string) => void,
   label: string,
@@ -185,6 +186,38 @@ async function translateFb2(
   onProgress("Собираем FB2 ZIP, сохраняя вложенные изображения");
   const blob = await zip.generateAsync({ type: "blob", mimeType: ZIP_MIME });
   return { blob, text: result.text.join("\n\n"), extension: "zip", blocks: result.text.length };
+}
+
+async function translateOdt(
+  file: File,
+  translateBlock: TranslateBlock,
+  onProgress: (label: string) => void,
+) {
+  const JSZip = await getZip();
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const content = zip.file("content.xml");
+  if (!content) throw new Error("В ODT не найден content.xml.");
+  const result = await translateMarkup(await content.async("string"), "odt", translateBlock, onProgress, "content.xml");
+  if (!result.text.length) throw new Error("В ODT не найдено текстовых блоков для перевода.");
+  zip.file("content.xml", result.xml);
+  onProgress("Собираем ODT, сохраняя стили, таблицы, изображения и ресурсы");
+  const blob = await zip.generateAsync({ type: "blob", mimeType: ODT_MIME });
+  return { blob, text: result.text.join("\\n\\n"), extension: "odt", blocks: result.text.length };
+}
+
+export async function translateOdtWithMirror(
+  file: File,
+  source: string,
+  target: string,
+  onProgress: (label: string) => void,
+) {
+  return translateOdt(file, async (block) => {
+    const result = await translateDocument(block, source, target, [], [], onProgress, {
+      maxChunks: Math.ceil(block.length / 400) + 1,
+    });
+    if (result.truncated) throw new Error("Фрагмент ODT переведён не полностью.");
+    return result.text;
+  }, onProgress);
 }
 
 export async function translateEpubWithMirror(
