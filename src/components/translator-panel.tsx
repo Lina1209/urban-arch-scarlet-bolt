@@ -6,6 +6,7 @@ import { improvePath, pathLabel, planPath, type PathPlan } from "@/lib/mirror/gr
 import { useMirror } from "@/lib/mirror/store";
 import { engines, translateDocument } from "@/lib/mirror/translate";
 import { translateDocxWithMirror } from "@/lib/mirror/docx";
+import { translateXlsxWithMirror } from "@/lib/mirror/xlsx-package";
 import { translateEpubWithMirror, translateFb2WithMirror } from "@/lib/mirror/book-package";
 
 const ACCEPT =
@@ -110,6 +111,14 @@ export function TranslatorPanel() {
         setStructuredExport(result.blob);
         setStructuredExportExtension("docx");
         setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены таблицы, изображения, связи, темы, стили абзацев, колонтитулы и параметры страниц. Внутри абзаца текст переносится в стиль первого фрагмента — смешанное форматирование может измениться.`);
+        return;
+      }
+      if (originalFile && originalName.endsWith(".xlsx")) {
+        const result = await translateXlsxWithMirror(originalFile, srcLang, tgtLang, setProgress);
+        setTranslation(result.text);
+        setStructuredExport(result.blob);
+        setStructuredExportExtension("xlsx");
+        setNote(`Готов XLSX: ${result.cells} текстовых ячеек. Сохранены листы, формулы, стили ячеек, диаграммы, изображения и структура книги. Смешанное форматирование внутри одной ячейки может измениться.`);
         return;
       }
       if (originalFile && originalName.endsWith(".epub")) {
