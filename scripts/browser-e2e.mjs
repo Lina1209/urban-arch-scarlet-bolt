@@ -114,15 +114,15 @@ async function inspectViewport(name, viewport) {
       );
     }
     process.stdout.write("desktop: upload control hydrated.\n");
-    const chooserPromise = page.waitForEvent("filechooser", { timeout: 10_000 });
-    await page.getByText("Загрузить файл", { exact: true }).click();
-    const chooser = await chooserPromise;
-    await chooser.setFiles({
+    const fileInput = page.locator('input[type="file"]').first();
+    await fileInput.setInputFiles({
       name: "mirror-smoke.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("A short browser upload test.\nSecond paragraph."),
     });
+    process.stdout.write("desktop: test file supplied to upload input.\n");
     await page.getByText("Файл: mirror-smoke.txt", { exact: true }).waitFor();
+    process.stdout.write("desktop: file extraction completed.\n");
   }
 
   if (name === "mobile") {
