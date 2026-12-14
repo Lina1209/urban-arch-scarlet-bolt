@@ -85,7 +85,11 @@ async function inspectViewport(name, viewport) {
     );
   }
   const heading = await page.locator("h1").first().innerText();
-  assert.match(heading, /Файл читается здесь и переводится целиком/i, `${name}: unexpected main heading: ${heading}`);
+  assert.match(
+    heading,
+    /Файл читается здесь и переводится целиком/i,
+    `${name}: unexpected main heading: ${heading}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}`,
+  );
   process.stdout.write(`${name}: main heading rendered.\n`);
 
   const dimensions = await page.evaluate(() => ({
@@ -151,7 +155,12 @@ try {
   process.stdout.write(JSON.stringify({ ok: true, baseUrl, viewports: [desktop, mobile] }, null, 2) + "\n");
 } catch (error) {
   process.stderr.write(`Browser smoke failed: ${error?.stack || error}\n`);
-  if (previewLogs) process.stderr.write(`Preview helper log:\n${previewLogs}\n`);
+  try {
+    previewLogs += readFileSync(".grok/preview.log", "utf8");
+  } catch {
+    // Preview helper may fail before it creates a log.
+  }
+  if (previewLogs) process.stderr.write(`Preview helper and server log:\n${previewLogs}\n`);
   process.exitCode = 1;
 } finally {
   if (browser) await Promise.race([browser.close(), delay(5000)]);
