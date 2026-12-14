@@ -1,7 +1,7 @@
-import { translatePhrases } from "@/lib/mirror/file-engine";
-import { decodeRtfBytes, encodeRtfBytes, extractRtfSpans, rewriteRtf } from "@/lib/mirror/rtf";
-import { shouldTranslate } from "@/lib/mirror/file-markup";
-import { translateImageFile } from "@/lib/mirror/file-image";
+import { translatePhrases } from "./file-engine.ts";
+import { decodeRtfBytes, encodeRtfBytes, extractRtfSpans, rewriteRtf } from "./rtf.ts";
+import { shouldTranslate } from "./file-markup.ts";
+import { translateImageFile } from "./file-image.ts";
 import {
   applyCues,
   applyHtml,
@@ -17,7 +17,7 @@ import {
   harvestProse,
   harvestTable,
   type MarkupKind,
-} from "@/lib/mirror/file-markup";
+} from "./file-markup.ts";
 
 const SUPPORTED = new Set([
   "docx",
@@ -88,7 +88,7 @@ export type TranslatedDocument = {
 };
 
 export function fileExtension(name: string): string | null {
-  if (/\.fb2\.zip$/i.test(name.trim()) || /\.zip$/i.test(name.trim())) return "fb2zip";
+  if (/\.fb2\.zip$/i.test(name.trim())) return "fb2zip";
   const match = /\.([a-z0-9]+)$/i.exec(name.trim());
   if (!match) return null;
   const ext = match[1].toLowerCase();
@@ -100,7 +100,6 @@ export function unsupportedReason(name: string): string | null {
   if (/\.(doc|xls|ppt)$/i.test(name)) {
     return "Старый формат Office не разбирается. Сохраните файл как DOCX, XLSX или PPTX.";
   }
-  if (/\.rtf$/i.test(name)) return "RTF пока не поддерживается. Сохраните документ как DOCX.";
   return "Этот формат не разбирается. Подходят PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, EPUB, FB2, HTML, TXT, MD, CSV, JSON, SRT и VTT.";
 }
 
@@ -283,7 +282,7 @@ export async function translateDocument(
   }
 
   if (ext === "pdf") {
-    const pdf = await import("@/lib/mirror/file-pdf");
+    const pdf = await import("./file-pdf.ts");
     const bytes = new Uint8Array(await file.arrayBuffer());
     let extracted;
     try {
