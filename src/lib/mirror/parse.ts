@@ -5,6 +5,7 @@ const PDF_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.w
 const MAMMOTH = "https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js";
 const JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
 const TESS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+const XLSX = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
 
 const loads = new Map<string, Promise<void>>();
 
@@ -61,6 +62,47 @@ function htmlToText(html: string) {
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
+}
+
+/** Convert worksheet rows into readable, tab-separated text without dropping sheet boundaries. */
+export function formatSpreadsheetSheets(sheets: Array<{ name: string; rows: unknown[][] }>) {
+  return sheets
+    .map(({ name, rows }) => {
+      const lines = rows
+        .map((row) => row.map((cell) => String(cell ?? "").replace(/\\s+/g, " ").trim()).join("\\t").replace(/\\t+$/g, ""))
+        .filter((line) => line.trim().length > 0);
+      return lines.length ? `Лист: ${name}\\n${lines.join("\\n")}` : "";
+    })
+    .filter(Boolean)
+    .join("\\n\\n");
+}
+
+async function readSpreadsheet(buf: ArrayBuffer, name: string): Promise<Extracted> {
+  await loadScript(XLSX);
+  const library = (window as unknown as {
+    XLSX: {
+      read: (data: ArrayBuffer, options: { type: "array"; cellDates: boolean }) => {
+        SheetNames: string[];
+        Sheets: Record<string, unknown>;
+      };
+      utils: {
+        sheet_to_json: (sheet: unknown, options: { header: 1; raw: false; defval: string; blankrows: false }) => unknown[][];
+      };
+    };
+  }).XLSX;
+  const workbook = library.read(buf, { type: "array", cellDates: true });
+  const sheets = workbook.SheetNames.map((sheetName) => ({
+    name: sheetName,
+    rows: library.utils.sheet_to_json(workbook.Sheets[sheetName], {
+      header: 1,
+      raw: false,
+      defval: "",
+      blankrows: false,
+    }),
+  }));
+  const text = formatSpreadsheetSheets(sheets);
+  if (!text) throw new Error("В книге Excel нет заполненных ячеек.");
+  return { text, title: name.replace(/\\.[^.]+$/, "") || "Книга Excel", physicalPages: null };
 }
 
 function rtfToText(raw: string) {
@@ -316,6 +358,7 @@ export async function extractFile(
   const isEpub = lower.endsWith(".epub") || file.type.includes("epub");
   const isZipBook = isZip && (lower.endsWith(".zip") || lower.endsWith(".fb2.zip") || isEpub || isOdt || isDocx);
 
+  if (["xlsx", "xls"].includes(ext) || file.type.includes("spreadsheet") || file.type.includes("excel")) return readSpreadsheet(buf, name);
   if (isPdf || ext === "pdf" || file.type === "application/pdf") return readPdf(buf, onProgress, Boolean(options?.forceOcr));
   if (isRtf || ext === "rtf") {
     const text = rtfToText(new TextDecoder("utf-8").decode(buf));
