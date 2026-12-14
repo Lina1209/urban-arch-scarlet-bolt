@@ -1,5 +1,6 @@
 import { translatePhrases } from "@/lib/mirror/file-engine";
 import { extractRtfSpans, rewriteRtf } from "@/lib/mirror/rtf";
+import { shouldTranslate } from "@/lib/mirror/file-markup";
 import {
   applyCues,
   applyHtml,
@@ -262,12 +263,12 @@ export async function translateDocument(
 
   if (ext === "rtf") {
     const raw = decodeLatin1(new Uint8Array(await file.arrayBuffer()));
-    const spans = extractRtfSpans(raw).filter((span) => /\\p{L}/u.test(span.decoded));
+    const spans = extractRtfSpans(raw).filter((span) => shouldTranslate(span.decoded));
     if (spans.length === 0) throw new Error("В RTF не найден текст для перевода.");
     const phrases = spans.map((span) => span.decoded);
     const dict = await dictFor(phrases);
-    const translated = await rewriteRtf(raw, async (items) => items.map((item) => dict.get(item.replace(/\\s+/g, " ").trim()) ?? item));
-    const preview = spans.map((span) => dict.get(span.decoded.replace(/\\s+/g, " ").trim()) ?? span.decoded).join("\\n\\n");
+    const translated = await rewriteRtf(raw, async (items) => items.map((item) => dict.get(item) ?? item));
+    const preview = spans.map((span) => dict.get(span.decoded) ?? span.decoded).join("\n\n");
     return {
       blob: toBlob(encodeLatin1(translated), type),
       filename,
