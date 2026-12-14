@@ -1,4 +1,5 @@
 import { translatePhrases } from "@/lib/mirror/file-engine";
+import { extractRtfSpans, rewriteRtf } from "@/lib/mirror/rtf";
 import {
   applyCues,
   applyHtml,
@@ -30,6 +31,7 @@ const SUPPORTED = new Set([
   "epub",
   "fb2",
   "fb2zip",
+  "rtf",
   "html",
   "htm",
   "txt",
@@ -56,6 +58,7 @@ const MIME: Record<string, string> = {
   epub: "application/epub+zip",
   fb2: "application/x-fictionbook+xml;charset=utf-8",
   fb2zip: "application/zip",
+  rtf: "application/rtf",
   html: "text/html;charset=utf-8",
   htm: "text/html;charset=utf-8",
   txt: "text/plain;charset=utf-8",
@@ -100,6 +103,21 @@ export function translatedName(name: string, lang: string): string {
   const dot = safe.lastIndexOf(".");
   if (dot <= 0) return `${safe}.${clean}`;
   return `${safe.slice(0, dot)}.${clean}${safe.slice(dot)}`;
+}
+
+function decodeLatin1(bytes: Uint8Array): string {
+  const parts: string[] = [];
+  const size = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += size) {
+    parts.push(String.fromCharCode(...bytes.subarray(offset, Math.min(bytes.length, offset + size))));
+  }
+  return parts.join("");
+}
+
+function encodeLatin1(value: string): Uint8Array {
+  const bytes = new Uint8Array(value.length);
+  for (let index = 0; index < value.length; index += 1) bytes[index] = value.charCodeAt(index) & 255;
+  return bytes;
 }
 
 function toBlob(data: Uint8Array | string, type: string): Blob {
@@ -241,6 +259,23 @@ export async function translateDocument(
   const filename = translatedName(file.name, target);
   const type = MIME[ext] ?? "application/octet-stream";
   const dictFor = (phrases: string[]) => translatePhrases(phrases, charLimit, translatePieces, onProgress, signal);
+
+  if (ext === "rtf") {
+    const raw = decodeLatin1(new Uint8Array(await file.arrayBuffer()));
+    const spans = extractRtfSpans(raw).filter((span) => /\\p{L}/u.test(span.decoded));
+    if (spans.length === 0) throw new Error("В RTF не найден текст для перевода.");
+    const phrases = spans.map((span) => span.decoded);
+    const dict = await dictFor(phrases);
+    const translated = await rewriteRtf(raw, async (items) => items.map((item) => dict.get(item.replace(/\\s+/g, " ").trim()) ?? item));
+    const preview = spans.map((span) => dict.get(span.decoded.replace(/\\s+/g, " ").trim()) ?? span.decoded).join("\\n\\n");
+    return {
+      blob: toBlob(encodeLatin1(translated), type),
+      filename,
+      fragments: new Set(phrases).size,
+      note: "RTF пересобран с сохранением исходных управляющих групп, шрифтов, абзацной разметки и встроенных объектов; изменены только найденные текстовые фрагменты. Проверьте сложные вложенные поля и кодировки.",
+      preview,
+    };
+  }
 
   if (ext === "pdf") {
     const pdf = await import("@/lib/mirror/file-pdf");
