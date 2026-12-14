@@ -33,9 +33,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mirror_test
-      VITE_AUTH_ENABLED: "false"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -73,10 +70,16 @@ jobs:
         run: npm run lint
 
       - name: Production build
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mirror_test
+          VITE_AUTH_ENABLED: "false"
         run: npm run build
 
       - name: Install Chromium for browser smoke tests
         run: npx playwright install --with-deps chromium
 
       - name: Desktop and mobile browser smoke
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mirror_test
+          VITE_AUTH_ENABLED: "false"
         run: node scripts/browser-e2e.mjs
