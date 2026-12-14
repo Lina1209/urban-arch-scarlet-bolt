@@ -1,5 +1,13 @@
 export type Extracted = { text: string; title: string; physicalPages: number | null };
 
+/** Keep source spacing around replacement text when rebuilding structured document paragraphs. */
+export function preserveOuterWhitespace(original: string, translated: string) {
+  const leading = /^\s*/.exec(original)?.[0] ?? "";
+  const trailing = /\s*$/.exec(original)?.[0] ?? "";
+  return `${leading}${translated.trim()}${trailing}`;
+}
+
+
 const PDF = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
 const PDF_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 const MAMMOTH = "https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js";
