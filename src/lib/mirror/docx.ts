@@ -74,7 +74,7 @@ export async function translateDocxPackage(
   const JSZip = (window as unknown as { JSZip: { loadAsync: (data: ArrayBuffer) => Promise<ZipArchive> } }).JSZip;
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const xmlFiles = Object.keys(zip.files).filter(
-    (name) => !zip.files[name].dir && /^word\\/(document|header\\d+|footer\\d+|footnotes|endnotes)\\.xml$/i.test(name),
+    (name) => !zip.files[name].dir && /^word\/(document|header\d+|footer\d+|footnotes|endnotes)\.xml$/i.test(name),
   );
   if (!xmlFiles.includes("word/document.xml")) throw new Error("В DOCX не найден основной документ Word.");
 
@@ -99,7 +99,7 @@ export async function translateDocxPackage(
       if (!translated.trim()) throw new Error(`Перевод абзаца ${total} пустой. Исходный файл не изменён.`);
       if (nodes.length) {
         nodes[0].textContent = preserveOuterWhitespace(original, translated);
-        if (/^\\s|\\s$/.test(nodes[0].textContent ?? "")) {
+        if (/^\s|\s$/.test(nodes[0].textContent ?? "")) {
           nodes[0].setAttributeNS(XML_NS, "xml:space", "preserve");
         }
         for (const node of nodes.slice(1)) node.textContent = "";
@@ -112,7 +112,7 @@ export async function translateDocxPackage(
   if (!translatedParagraphs.length) throw new Error("В DOCX не найдено абзацев для перевода.");
   onProgress("Собираем DOCX, сохраняя исходные ресурсы и разметку");
   const blob = await zip.generateAsync({ type: "blob", mimeType: DOCX_MIME });
-  return { blob, text: translatedParagraphs.join("\\n\\n"), paragraphs: translatedParagraphs.length };
+  return { blob, text: translatedParagraphs.join("\n\n"), paragraphs: translatedParagraphs.length };
 }
 
 export async function translateDocxWithMirror(
