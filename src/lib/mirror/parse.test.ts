@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { needsPdfOcr, preferRecognizedText } from "./parse.ts";
+
+test("PDF pages with substantial embedded text do not require OCR", () => {
+  assert.equal(needsPdfOcr("A".repeat(41)), false);
+});
+
+test("short or empty PDF text layers are treated as scanned pages", () => {
+  assert.equal(needsPdfOcr("A".repeat(40)), true);
+  assert.equal(needsPdfOcr("   "), true);
+});
+
+test("forced OCR can be requested for mixed or damaged PDFs", () => {
+  assert.equal(needsPdfOcr("A".repeat(500), true), true);
+});
+
+test("recognized text is preferred when OCR succeeds", () => {
+  assert.equal(preferRecognizedText("embedded text", "recognized scan"), "recognized scan");
+});
+
+test("embedded text is retained when OCR returns an empty result", () => {
+  assert.equal(preferRecognizedText("embedded text", "   "), "embedded text");
+});
