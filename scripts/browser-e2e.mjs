@@ -186,7 +186,7 @@ async function inspectViewport(name, viewport) {
       process.stdout.write(`desktop: Russian-to-English fallback result rendered (${reverseTranslation.length} chars).\n`);
     } catch (error) {
       const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
-      if (alerts.some((message) => /Открытый канал перевода сейчас не отвечает/i.test(message))) {
+      if (alerts.some((message) => /Открытый канал перевода сейчас не отвечает|MyMemory ограничил частоту запросов|MyMemory исчерпал бесплатную квоту/i.test(message))) {
         reverseFallbackStatus = "rate-limited";
         process.stdout.write("WARNING: MyMemory returned its rate-limit/unavailable alert for RU→EN; the app handled it without a browser crash.\n");
       } else {
