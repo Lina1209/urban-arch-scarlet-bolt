@@ -1,4 +1,5 @@
 import { translateDocument } from "./translate";
+import { preserveOuterWhitespace } from "./parse";
 
 const JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
 const WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -20,6 +21,7 @@ type TranslateParagraph = (text: string) => Promise<string>;
 let zipLoader: Promise<void> | null = null;
 
 async function loadZip() {
+  if ((window as unknown as { JSZip?: unknown }).JSZip) return;
   if (!zipLoader) {
     zipLoader = new Promise<void>((resolve, reject) => {
       const existing = document.querySelector<HTMLScriptElement>('script[data-mirror-jszip="true"]');
@@ -40,11 +42,7 @@ async function loadZip() {
   await zipLoader;
 }
 
-export function preserveOuterWhitespace(original: string, translated: string) {
-  const leading = /^\\s*/.exec(original)?.[0] ?? "";
-  const trailing = /\\s*$/.exec(original)?.[0] ?? "";
-  return `${leading}${translated.trim()}${trailing}`;
-}
+
 
 function isInsideNestedParagraph(node: Node, paragraph: Element) {
   let parent = node.parentElement;
