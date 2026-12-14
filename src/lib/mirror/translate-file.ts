@@ -1,6 +1,7 @@
 import { translatePhrases } from "@/lib/mirror/file-engine";
 import { decodeRtfBytes, encodeRtfBytes, extractRtfSpans, rewriteRtf } from "@/lib/mirror/rtf";
 import { shouldTranslate } from "@/lib/mirror/file-markup";
+import { translateImageFile } from "@/lib/mirror/file-image";
 import {
   applyCues,
   applyHtml,
