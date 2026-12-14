@@ -125,9 +125,16 @@ async function inspectViewport(name, viewport) {
       await page.getByText("Файл: mirror-smoke.txt", { exact: true }).waitFor({ timeout: 10_000 });
     } catch {
       const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 2400);
+      const mainHtml = (await page.locator("main").innerHTML().catch(() => "")).slice(0, 2400);
       const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      const inputCount = await page.locator('input[type="file"]').count();
+      const inputState = await page.locator('input[type="file"]').first().evaluate((element) => ({
+        connected: element.isConnected,
+        value: element.value,
+        files: Array.from(element.files || []).map((file) => ({ name: file.name, type: file.type, size: file.size })),
+      })).catch((error) => ({ error: error.message }));
       throw new Error(
-        `Desktop upload did not finish. Body: ${body}. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}`,
+        `Desktop upload did not finish. URL: ${page.url()}. Body: ${body}. Main HTML: ${mainHtml}. Alerts: ${alerts.join(" | ")}. File inputs: ${inputCount}; first input: ${JSON.stringify(inputState)}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}`,
       );
     }
     process.stdout.write("desktop: file extraction completed.\n");
