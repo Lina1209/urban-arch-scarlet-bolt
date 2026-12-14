@@ -31,6 +31,12 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+export function imageOutputMime(fileName: string, mimeType: string): "image/png" | "image/jpeg" {
+  return mimeType.toLowerCase() === "image/png" || /\.png$/i.test(fileName)
+    ? "image/png"
+    : "image/jpeg";
+}
+
 export function isUniformBackground(samples: Rgb[], tolerance = 38): boolean {
   if (samples.length < 4) return false;
   for (let channel = 0; channel < 3; channel += 1) {
@@ -201,7 +207,7 @@ export async function translateImageFile(
       const translated = dict.get(phrases[index]) ?? phrases[index];
       if (!translated || !paintTranslatedLine(ctx, boxes[index], translated, /^(ar|fa|he|ur)(-|$)/i.test(target))) skipped += 1;
     }
-    const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
+    const mime = imageOutputMime(file.name, file.type);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, 0.96));
     if (!blob) throw new Error("Не удалось сохранить переведённое изображение.");
     const preview = boxes.map((box) => dict.get(box.text) ?? box.text).join("\n\n");

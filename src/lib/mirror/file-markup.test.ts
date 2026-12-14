@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { translatePhrases } from "./file-engine.ts";
 import { encodeRtfText, extractRtfSpans, extractRtfText, rewriteRtf } from "./rtf.ts";
-import { isUniformBackground } from "./file-image.ts";
+import { imageOutputMime, isUniformBackground } from "./file-image.ts";
 import {
   applyCues,
   applyHtml,
@@ -161,6 +161,15 @@ describe("RTF format-preserving translation", () => {
   it("decodes legacy RTF hex bytes using the declared Windows code page", () => {
     const source = "{\\rtf1\\ansi\\ansicpg1251 \\'cf\\'f0\\'e8\\'e2\\'e5\\'f2}";
     assert.equal(extractRtfSpans(source)[0]?.decoded, "Привет");
+  });
+});
+
+describe("JPG/PNG output format", () => {
+  it("keeps PNG output even when the browser omits the MIME type", () => {
+    assert.equal(imageOutputMime("scan.png", ""), "image/png");
+    assert.equal(imageOutputMime("scan.PNG", "application/octet-stream"), "image/png");
+    assert.equal(imageOutputMime("photo.jpg", "image/jpeg"), "image/jpeg");
+    assert.equal(imageOutputMime("photo.jpeg", ""), "image/jpeg");
   });
 });
 
