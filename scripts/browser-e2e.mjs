@@ -10,7 +10,9 @@ let previewStarted = false;
 let browser = null;
 
 async function runPreviewCommand(action) {
-  const child = spawn(process.execPath, ["scripts/preview.mjs", action], { stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, ["scripts/preview.mjs", action], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   let output = "";
   child.stdout.on("data", (chunk) => { output += chunk.toString(); });
   child.stderr.on("data", (chunk) => { output += chunk.toString(); });
@@ -34,8 +36,13 @@ async function startPreview() {
   const output = await runPreviewCommand("restart");
   previewStarted = true;
   process.stdout.write(output);
-  const response = await fetch(baseUrl, { method: "HEAD", signal: AbortSignal.timeout(5000) });
-  if (!response.ok) throw new Error(`Production preview health check returned HTTP ${response.status}`);
+  const response = await fetch(baseUrl, {
+    method: "HEAD",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) {
+    throw new Error(`Production preview health check returned HTTP ${response.status}`);
+  }
   process.stdout.write(`Production preview healthy at ${baseUrl} (HTTP ${response.status}).\n`);
 }
 
@@ -47,69 +54,6 @@ async function stopPreview() {
   } finally {
     previewStarted = false;
   }
-}mport assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { setTimeout as delay } from "node:timers/promises";
-import { chromium } from "playwright";
-
-const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:8081";
-let previewLogs = "";
-let previewStarted = false;
-let browser = null;
-
-async function runPreviewCommand(action) {
-  const child = spawn(process.execPath, ["scripts/preview.mjs", action], { stdio: ["ignore", "pipe", "pipe"] });
-  let output = "";
-  child.stdout.on("data", (chunk) => { output += chunk.toString(); });
-  child.stderr.on("data", (chunk) => { output += chunk.toString(); });
-  const code = await new Promise((resolve, reject) => {
-    child.once("error", reject);
-    child.once("exit", resolve);
-  });
-  previewLogs += output;
-  if (code !== 0) {
-    try {
-      previewLogs += readFileSync(".grok/preview.log", "utf8");
-    } catch {
-      // The helper may fail before it creates a log file.
-    }
-    throw new Error(`Preview helper (${action}) exited with code ${code}.\n${previewLogs}`);
-  }
-  return output;
-}
-
-async function startPreview() {
-  preview = spawn("npm", ["run", "preview"], { stdio: ["ignore", "pipe", "pipe"] });
-  preview.stdout.on("data", (chunk) => { previewLogs += chunk.toString(); });
-  preview.stderr.on("data", (chunk) => { previewLogs += chunk.toString(); });
-
-  let lastResponse = "no HTTP response";
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    if (preview.exitCode !== null) {
-      throw new Error(`Production preview exited early (code ${preview.exitCode}).\n${previewLogs}`);
-    }
-    try {
-      const response = await fetch(baseUrl, { method: "HEAD", signal: AbortSignal.timeout(1500) });
-      lastResponse = `HTTP ${response.status}`;
-      if (response.ok) {
-        process.stdout.write(`Production preview responded at ${baseUrl} (HTTP ${response.status}).\n`);
-        return;
-      }
-    } catch (error) {
-      lastResponse = error?.message || String(error);
-    }
-    await delay(500);
-  }
-  throw new Error(`Production preview did not become ready (${lastResponse}).\n${previewLogs}`);
-}
-
-async function stopPreview() {
-  if (!preview || preview.exitCode !== null) return;
-  const exited = new Promise((resolve) => preview.once("exit", resolve));
-  preview.kill("SIGTERM");
-  await Promise.race([exited, delay(5000)]);
-  if (preview.exitCode === null) preview.kill("SIGKILL");
 }
 
 async function inspectViewport(name, viewport) {
@@ -123,7 +67,9 @@ async function inspectViewport(name, viewport) {
   page.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text());
   });
-  page.on("requestfailed", (request) => requestFailures.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText || "failed"}`));
+  page.on("requestfailed", (request) => {
+    requestFailures.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText || "failed"}`);
+  });
 
   process.stdout.write(`${name}: opening home page.\n`);
   const response = await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 15_000 });
@@ -147,7 +93,9 @@ async function inspectViewport(name, viewport) {
       await page.getByText("Загрузить файл", { exact: true }).waitFor({ state: "visible", timeout: 10_000 });
     } catch {
       const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 1600);
-      throw new Error(`Desktop uploader did not hydrate. Body: ${body}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}`);
+      throw new Error(
+        `Desktop uploader did not hydrate. Body: ${body}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}`,
+      );
     }
     process.stdout.write("desktop: upload control hydrated.\n");
     const chooserPromise = page.waitForEvent("filechooser", { timeout: 10_000 });
@@ -193,7 +141,7 @@ try {
   process.stdout.write(JSON.stringify({ ok: true, baseUrl, viewports: [desktop, mobile] }, null, 2) + "\n");
 } catch (error) {
   process.stderr.write(`Browser smoke failed: ${error?.stack || error}\n`);
-  if (previewLogs) process.stderr.write(`Preview server log:\n${previewLogs}\n`);
+  if (previewLogs) process.stderr.write(`Preview helper log:\n${previewLogs}\n`);
   process.exitCode = 1;
 } finally {
   if (browser) await Promise.race([browser.close(), delay(5000)]);
