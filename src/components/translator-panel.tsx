@@ -166,7 +166,7 @@ export function TranslatorPanel() {
       const url = URL.createObjectURL(structuredDocx);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${fileTitle()}. ${structuredExportExtension}`.replace(/\\. /g, ".");
+      link.download = `${fileTitle()}.${structuredExportExtension}`;
       link.click();
       URL.revokeObjectURL(url);
       return;
