@@ -77,7 +77,7 @@ export type TranslatedDocument = {
 };
 
 export function fileExtension(name: string): string | null {
-  if (/\.fb2\.zip$/i.test(name.trim())) return "fb2zip";
+  if (/\.fb2\.zip$/i.test(name.trim()) || /\.zip$/i.test(name.trim())) return "fb2zip";
   const match = /\.([a-z0-9]+)$/i.exec(name.trim());
   if (!match) return null;
   const ext = match[1].toLowerCase();
