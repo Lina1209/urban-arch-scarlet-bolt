@@ -30,6 +30,7 @@ const SUPPORTED = new Set([
   "epub",
   "fb2",
   "fb2zip",
+  "rtf",
   "html",
   "htm",
   "txt",
@@ -56,6 +57,7 @@ const MIME: Record<string, string> = {
   epub: "application/epub+zip",
   fb2: "application/x-fictionbook+xml;charset=utf-8",
   fb2zip: "application/zip",
+  rtf: "application/rtf;charset=utf-8",
   html: "text/html;charset=utf-8",
   htm: "text/html;charset=utf-8",
   txt: "text/plain;charset=utf-8",
@@ -241,6 +243,23 @@ export async function translateDocument(
   const filename = translatedName(file.name, target);
   const type = MIME[ext] ?? "application/octet-stream";
   const dictFor = (phrases: string[]) => translatePhrases(phrases, charLimit, translatePieces, onProgress, signal);
+
+  if (ext === "rtf") {
+    const source = decodeRtfBytes(data);
+    const harvested = harvestRtf(source);
+    if (!harvested.phrases.length) throw new Error("В RTF не найдено видимого текста для перевода.");
+    const dict = await dictFor(harvested.phrases);
+    const translated = applyRtf(harvested.parts, dict);
+    const output = new TextEncoder().encode(translated);
+    const preview = harvested.phrases.map((item) => dict.get(item) ?? item).join("\n\n");
+    return {
+      blob: new Blob([output], { type: MIME.rtf }),
+      filename: translatedName(file.name, target),
+      fragments: new Set(harvested.phrases).size,
+      note: "RTF сохранён с исходными группами и форматирующими командами; переводятся только видимые текстовые фрагменты.",
+      preview,
+    };
+  }
 
   if (ext === "pdf") {
     const pdf = await import("@/lib/mirror/file-pdf");
