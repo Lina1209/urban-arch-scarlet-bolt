@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatSpreadsheetSheets, needsPdfOcr, preferRecognizedText } from "./parse.ts";
+import { formatSpreadsheetSheets, needsPdfOcr, preferRecognizedText, preserveOuterWhitespace } from "./parse.ts";
 
 test("PDF pages with substantial embedded text do not require OCR", () => {
   assert.equal(needsPdfOcr("A".repeat(41)), false);
@@ -42,4 +42,9 @@ test("Excel extraction ignores empty rows and empty sheets", () => {
     ]),
     "Лист: Данные\nA\tB\nC\tD",
   );
+});
+
+test("structured export preserves whitespace surrounding translated paragraphs", () => {
+  assert.equal(preserveOuterWhitespace("  original paragraph  ", " translated paragraph "), "  translated paragraph  ");
+  assert.equal(preserveOuterWhitespace("\\n\\ttext", "new text"), "\\n\\tnew text");
 });
