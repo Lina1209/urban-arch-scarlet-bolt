@@ -96,6 +96,7 @@ export function unsupportedReason(name: string): string | null {
 export function translatedName(name: string, lang: string): string {
   const clean = lang.replace(/[^\w.-]+/g, "") || "translated";
   const safe = name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "document";
+  if (/\\.fb2\\.zip$/i.test(safe)) return `${safe.replace(/\\.fb2\\.zip$/i, "")}.${clean}.fb2.zip`;
   const dot = safe.lastIndexOf(".");
   if (dot <= 0) return `${safe}.${clean}`;
   return `${safe.slice(0, dot)}.${clean}${safe.slice(dot)}`;
@@ -154,7 +155,8 @@ async function translateZip(
   const dict = await dictFor(phrases);
   const preview = phrases.map((phrase) => dict.get(phrase) ?? phrase).join("\\n\\n");
   for (const file of files) zip.file(file.path, applyByKind(file.kind, file.xml, dict));
-  const data = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  const archiveCompression = ["epub", "odt", "ods", "odp"].includes(ext) ? "STORE" : "DEFLATE";
+  const data = await zip.generateAsync({ type: "uint8array", compression: archiveCompression });
   return { data, fragments: new Set(phrases).size, note: "", preview };
 }
 
@@ -291,7 +293,7 @@ export async function translateDocument(
     };
   }
 
-  if (["docx", "docm", "pptx", "pptm", "xlsx", "xlsm", "odt", "ods", "odp", "epub"].includes(ext)) {
+  if (["docx", "docm", "pptx", "pptm", "xlsx", "xlsm", "odt", "ods", "odp", "epub", "fb2zip"].includes(ext)) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const zip = await translateZip(ext, bytes, dictFor);
     return {
