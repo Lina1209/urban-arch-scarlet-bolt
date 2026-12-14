@@ -110,7 +110,7 @@ async function translateChunk(text: string, source: string, target: string, engi
   }
   if (shouldUseOwnedArgos(source, target)) {
     try {
-      return await translateWithOwnedEngine({ data: { text, source, target } });
+      return await translateWithOwnedEngine({ data: { text, source: "en", target: "ru" } });
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
       // The free Render instance can restart while loading both directions; use the open fallback.
