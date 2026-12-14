@@ -21,7 +21,6 @@ async function startPreview() {
     try {
       const response = await fetch(baseUrl, { method: "HEAD", signal: AbortSignal.timeout(1500) });
       lastResponse = `HTTP ${response.status}`;
-      await response.body?.cancel();
       if (response.ok) {
         process.stdout.write(`Production preview responded at ${baseUrl} (HTTP ${response.status}).\n`);
         return;
