@@ -1,4 +1,4 @@
-import { translateWithOwnedEngine } from "./libretranslate.server";
+import { translateWithOwnedEngine } from "./libretranslate";
 import { memoRecall, memoRemember, memoStats } from "./memo";
 import type { GlossaryEntry, MemoryPair } from "./model";
 
