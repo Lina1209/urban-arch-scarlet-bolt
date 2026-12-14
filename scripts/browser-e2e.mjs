@@ -46,13 +46,20 @@ async function inspectViewport(name, viewport) {
   page.setDefaultTimeout(10_000);
   page.setDefaultNavigationTimeout(15_000);
   const pageErrors = [];
+  const consoleErrors = [];
+  const requestFailures = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("requestfailed", (request) => requestFailures.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText || "failed"}`));
 
   process.stdout.write(`${name}: opening home page.\n`);
   const response = await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 15_000 });
   process.stdout.write(`${name}: home page response ${response?.status() ?? "none"}.\n`);
   assert.ok(response && response.status() < 400, `${name}: home page did not load successfully`);
   await page.getByRole("heading", { name: /Файл читается здесь и переводится целиком/i }).waitFor();
+  process.stdout.write(`${name}: main heading rendered.\n`);
 
   const dimensions = await page.evaluate(() => ({
     width: document.documentElement.clientWidth,
@@ -65,7 +72,13 @@ async function inspectViewport(name, viewport) {
   );
 
   if (name === "desktop") {
-    await page.getByText("Загрузить файл", { exact: true }).waitFor({ state: "visible" });
+    try {
+      await page.getByText("Загрузить файл", { exact: true }).waitFor({ state: "visible", timeout: 10_000 });
+    } catch {
+      const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 1600);
+      throw new Error(`Desktop uploader did not hydrate. Body: ${body}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}`);
+    }
+    process.stdout.write("desktop: upload control hydrated.\n");
     const chooserPromise = page.waitForEvent("filechooser", { timeout: 10_000 });
     await page.getByText("Загрузить файл", { exact: true }).click();
     const chooser = await chooserPromise;
@@ -96,7 +109,7 @@ async function inspectViewport(name, viewport) {
 
   assert.deepEqual(pageErrors, [], `${name}: uncaught browser errors: ${pageErrors.join("; ")}`);
   await page.close();
-  return { name, ...dimensions, pageErrors: pageErrors.length };
+  return { name, ...dimensions, pageErrors, consoleErrors, requestFailures };
 }
 
 try {
