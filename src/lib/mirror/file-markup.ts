@@ -138,6 +138,8 @@ function maskSkipped(html: string): { masked: string; skips: string[] } {
 }
 
 function unmask(masked: string, skips: string[]): string {
+  // The null-byte sentinels intentionally restore masked XML/HTML regions.
+  // eslint-disable-next-line no-control-regex
   return masked.replace(/\u0000SKIP(\d+)\u0000/g, (_, index: string) => skips[Number(index)] ?? "");
 }
 
