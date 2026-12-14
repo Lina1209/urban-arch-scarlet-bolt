@@ -16,7 +16,7 @@ export function TranslatorPanel() {
   const [source, setSource] = useState("");
   const [fileName, setFileName] = useState("");
   const [physicalPages, setPhysicalPages] = useState<number | null>(null);
-  const [path, setPath] = useState<PathPlan | null>(null);
+  const [, setPath] = useState<PathPlan | null>(null);
   const [srcLang, setSrcLang] = useState("auto");
   const [tgtLang, setTgtLang] = useState("ru");
   const [translation, setTranslation] = useState("");
