@@ -75,7 +75,17 @@ async function inspectViewport(name, viewport) {
   const response = await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 15_000 });
   process.stdout.write(`${name}: home page response ${response?.status() ?? "none"}.\n`);
   assert.ok(response && response.status() < 400, `${name}: home page did not load successfully`);
-  await page.getByRole("heading", { name: /Файл читается здесь и переводится целиком/i }).waitFor();
+  try {
+    await page.locator("h1").first().waitFor({ state: "visible", timeout: 10_000 });
+  } catch {
+    const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 1800);
+    const html = (await page.locator("body").innerHTML().catch(() => "")).slice(0, 1800);
+    throw new Error(
+      `${name}: main heading missing. Title: ${await page.title().catch(() => "")}. Body: ${body}. HTML: ${html}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}`,
+    );
+  }
+  const heading = await page.locator("h1").first().innerText();
+  assert.match(heading, /Файл читается здесь и переводится целиком/i, `${name}: unexpected main heading: ${heading}`);
   process.stdout.write(`${name}: main heading rendered.\n`);
 
   const dimensions = await page.evaluate(() => ({
