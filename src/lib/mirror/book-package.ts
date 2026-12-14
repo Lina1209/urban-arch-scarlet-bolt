@@ -140,7 +140,7 @@ async function translateEpub(
     const media = item.getAttribute("media-type") || "";
     if (id && href && (media.includes("xhtml") || /\.(xhtml|html?)$/i.test(href))) manifest.set(id, href);
   }
-  const names = [...manifest.values()].filter((href) => !/^(?:[a-z]+:|\\/)/i.test(href)).map((href) => zipPath(base, href));
+  const names = [...manifest.values()].filter((href) => !/^(?:[a-z]+:|\/)/i.test(href)).map((href) => zipPath(base, href));
   const translated: string[] = [];
   for (const name of [...new Set(names)]) {
     const entry = zip.file(name);
