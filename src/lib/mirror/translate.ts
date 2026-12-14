@@ -79,12 +79,13 @@ export const engines = {
   google: { id: "google", label: "Google Переводчик", ready: false },
 } as const;
 
-async function myMemory(text: string, source: string, target: string) {
+async function myMemory(text: string, source: string, target: string, signal?: AbortSignal) {
   const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(`${source}|${target}`)}`;
   let response: Response;
   try {
-    response = await fetch(url);
-  } catch {
+    response = await fetch(url, signal ? { signal } : undefined);
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
     throw new Error("Не удалось связаться с открытым каналом перевода. Проверьте сеть и повторите.");
   }
   if (!response.ok) throw new Error("Открытый канал перевода сейчас не отвечает. Попробуйте ещё раз.");
@@ -100,11 +101,27 @@ async function myMemory(text: string, source: string, target: string) {
   return translated;
 }
 
-async function translateChunk(text: string, source: string, target: string, engine: "open" | "google" = "open") {
+async function translateChunk(text: string, source: string, target: string, engine: "open" | "google" = "open", signal?: AbortSignal) {
   if (engine === "google") {
     throw new Error("Google Переводчик ещё не подключён. Вёрстка редакции сохраняется — канал подменится, когда появится ключ.");
   }
-  return myMemory(text, source, target);
+  return myMemory(text, source, target, signal);
+}
+
+export async function translatePiece(text: string, source: string, target: string, signal?: AbortSignal) {
+  if (signal?.aborted) {
+    const error = new Error("Перевод остановлен.");
+    error.name = "AbortError";
+    throw error;
+  }
+  const src = source === "auto" ? detectLang(text) : source;
+  const translated = await translateChunk(text, src, target, "open", signal);
+  if (signal?.aborted) {
+    const error = new Error("Перевод остановлен.");
+    error.name = "AbortError";
+    throw error;
+  }
+  return translated;
 }
 
 export type TranslationResult = {
