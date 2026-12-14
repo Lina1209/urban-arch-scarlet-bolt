@@ -61,7 +61,7 @@ jobs:
         run: npm run build
 
       - name: Install Chromium for browser smoke tests
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Desktop and mobile browser smoke
         env:
