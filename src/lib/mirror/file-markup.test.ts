@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { translatePhrases } from "./file-engine.ts";
+import { extractRtfSpans, rewriteRtf } from "./rtf.ts";
+import { fileExtension } from "./translate-file.ts";
 import {
   applyCues,
   applyHtml,
@@ -134,5 +136,27 @@ describe("translatePhrases", () => {
     );
     assert.equal(dict.get("Hello"), "HELLO");
     assert.equal(dict.get(long), long.toUpperCase());
+  });
+});
+
+describe("RTF format-preserving translation", () => {
+  it("translates visible runs while retaining formatting and embedded picture groups", async () => {
+    const source = String.raw`{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\viewkind4\\uc1\\pard {\\b Hello}{\\i world}\\par{\\pict\\pngblip 89504E47} }`;
+    assert.deepEqual(extractRtfSpans(source).map((span) => span.decoded), ["Hello", "world"]);
+    const next = await rewriteRtf(source, async (items) => items.map((item) => item === "Hello" ? "Привет" : "мир"));
+    assert.match(next, /\\\\fonttbl/);
+    assert.match(next, /\\{\\\\b \\u/);
+    assert.match(next, /\\{\\\\i \\u/);
+    assert.match(next, /\\\\pict\\\\pngblip 89504E47/);
+    assert.doesNotMatch(next, />Hello</);
+  });
+
+  it("decodes legacy RTF hex bytes using the declared Windows code page", () => {
+    const source = String.raw`{\\rtf1\\ansi\\ansicpg1251 \\'cf\\'f0\\'e8\\'e2\\'e5\\'f2}`;
+    assert.equal(extractRtfSpans(source)[0]?.decoded, "Привет");
+  });
+
+  it("recognizes RTF as a structured export format", () => {
+    assert.equal(fileExtension("document.rtf"), "rtf");
   });
 });
