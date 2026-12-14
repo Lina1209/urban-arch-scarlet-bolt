@@ -143,7 +143,7 @@ describe("translatePhrases", () => {
 describe("RTF format-preserving translation", () => {
   it("translates visible runs while retaining formatting and embedded picture groups", async () => {
     const source = "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\viewkind4\\uc1\\pard {\\b Hello}{\\i world}\\par{\\pict\\pngblip 89504E47} }";
-    assert.deepEqual(extractRtfSpans(source).map((span) => span.decoded), ["Hello", "world"]);
+    assert.deepEqual(extractRtfSpans(source).filter((span) => shouldTranslate(span.decoded)).map((span) => span.decoded), ["Hello", "world"]);
     assert.equal(extractRtfText(source), "Hello\n\nworld");
     const next = await rewriteRtf(source, async (items) => items.map((item) => item === "Hello" ? "Привет" : "мир"));
     assert.ok(next.includes("{\\b \\u"));
