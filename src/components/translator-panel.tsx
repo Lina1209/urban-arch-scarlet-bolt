@@ -6,6 +6,7 @@ import { improvePath, pathLabel, planPath, type PathPlan } from "@/lib/mirror/gr
 import { useMirror } from "@/lib/mirror/store";
 import { engines, translateDocument } from "@/lib/mirror/translate";
 import { translateDocxWithMirror } from "@/lib/mirror/docx";
+import { translateEpubWithMirror, translateFb2WithMirror } from "@/lib/mirror/book-package";
 
 const ACCEPT =
   ".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.xls,.xlsx,.pdf,.epub,.fb2,.fb2.zip,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
@@ -29,7 +30,8 @@ export function TranslatorPanel() {
   const [savedNote, setSavedNote] = useState("");
   const sourceRef = useRef("");
   const sourceFileRef = useRef<File | null>(null);
-  const [structuredDocx, setStructuredDocx] = useState<Blob | null>(null);
+  const [structuredExport, setStructuredExport] = useState<Blob | null>(null);
+  const [structuredExportExtension, setStructuredExportExtension] = useState("");
 
   const counted = volume.chars ? volume : countText(source);
   const pages = physicalPages ?? counted.chars / 1800;
@@ -38,7 +40,8 @@ export function TranslatorPanel() {
     if (!file) return;
     setError("");
     sourceFileRef.current = file;
-    setStructuredDocx(null);
+    setStructuredExport(null);
+    setStructuredExportExtension("");
     setTranslation("");
     setNote("");
     setBusy(true);
@@ -99,11 +102,30 @@ export function TranslatorPanel() {
     }
     setBusy(true);
     try {
-      if (sourceFileRef.current?.name.toLowerCase().endsWith(".docx")) {
-        const result = await translateDocxWithMirror(sourceFileRef.current, srcLang, tgtLang, setProgress);
+      const originalFile = sourceFileRef.current;
+      const originalName = originalFile?.name.toLowerCase() || "";
+      if (originalFile && originalName.endsWith(".docx")) {
+        const result = await translateDocxWithMirror(originalFile, srcLang, tgtLang, setProgress);
         setTranslation(result.text);
-        setStructuredDocx(result.blob);
-        setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены исходные таблицы, изображения, связи, темы, стили абзацев и параметры страниц. Внутри абзаца текст переносится в стиль первого фрагмента; проверьте жирный, курсивный и цветной текст.`);
+        setStructuredExport(result.blob);
+        setStructuredExportExtension("docx");
+        setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены таблицы, изображения, связи, темы, стили абзацев, колонтитулы и параметры страниц. Внутри абзаца текст переносится в стиль первого фрагмента — смешанное форматирование может измениться.`);
+        return;
+      }
+      if (originalFile && originalName.endsWith(".epub")) {
+        const result = await translateEpubWithMirror(originalFile, srcLang, tgtLang, setProgress);
+        setTranslation(result.text);
+        setStructuredExport(result.blob);
+        setStructuredExportExtension(result.extension);
+        setNote(`Готов EPUB: ${result.blocks} текстовых блоков. Сохранены исходный пакет, обложка, изображения, CSS, метаданные и связи. Проверьте смешанное форматирование.`);
+        return;
+      }
+      if (originalFile && (originalName.endsWith(".fb2") || originalName.endsWith(".fb2.zip"))) {
+        const result = await translateFb2WithMirror(originalFile, srcLang, tgtLang, setProgress);
+        setTranslation(result.text);
+        setStructuredExport(result.blob);
+        setStructuredExportExtension(originalName.endsWith(".fb2.zip") ? "fb2.zip" : result.extension);
+        setNote(`Готов FB2: ${result.blocks} текстовых блоков. Сохранены XML-структура и вложенные изображения (если книга была в ZIP). Проверьте смешанное форматирование.`);
         return;
       }
       const translated = await translateDocument(text, srcLang, tgtLang, [], [], setProgress, {
@@ -144,7 +166,7 @@ export function TranslatorPanel() {
       const url = URL.createObjectURL(structuredDocx);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${fileTitle().replace(/\\.docx(?= —)/i, "")}.docx`;
+      link.download = `${fileTitle()}. ${structuredExportExtension}`.replace(/\\. /g, ".");
       link.click();
       URL.revokeObjectURL(url);
       return;
@@ -232,7 +254,7 @@ export function TranslatorPanel() {
                 Сохранить
               </button>
               <button type="button" className="btn btn-ghost" onClick={download}>
-                Скачать {structuredDocx ? "DOCX" : "TXT"}
+                Скачать {structuredExport ? structuredExportExtension.toUpperCase() : "TXT"}
               </button>
             </div>
           ) : null}
