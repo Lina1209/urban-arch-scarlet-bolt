@@ -111,7 +111,11 @@ function toBlob(data: Uint8Array | string, type: string): Blob {
 
 function zipPaths(ext: string, path: string): MarkupKind | "html" | "opf" | "ncx" | null {
   const name = path.replaceAll("\\", "/").toLowerCase();
-  if (ext === "fb2zip") return name.endsWith(".fb2") ? "fb2" : null;
+  if (ext === "fb2zip") {
+    if (name.endsWith(".fb2")) return "fb2";
+    if (/\\.(x?html|htm)$/.test(name)) return "html";
+    return null;
+  }
   if (ext === "docx" || ext === "docm") {
     return /^word\/(document|footnotes|endnotes|comments|header\d*|footer\d*)\.xml$/.test(name) ? "docx" : null;
   }
