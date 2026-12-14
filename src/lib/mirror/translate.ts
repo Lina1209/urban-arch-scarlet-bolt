@@ -4,6 +4,10 @@ import type { GlossaryEntry, MemoryPair } from "./model";
 
 const CHUNK = 450;
 
+export function shouldUseOwnedArgos(source: string, target: string): boolean {
+  return source === "en" && target === "ru";
+}
+
 export function detectLang(text: string) {
   const sample = text.slice(0, 4000);
   const cyr = (sample.match(/[А-Яа-яЁёӘәІіҢңҒғҮүҰұҚқӨөҺһ]/g) || []).length;
@@ -107,12 +111,12 @@ async function translateChunk(text: string, source: string, target: string, engi
   if (engine === "google") {
     throw new Error("Google Переводчик ещё не подключён. Вёрстка редакции сохраняется — канал подменится, когда появится ключ.");
   }
-  if ((source === "en" && target === "ru") || (source === "ru" && target === "en")) {
+  if (shouldUseOwnedArgos(source, target)) {
     try {
       return await translateWithOwnedEngine({ data: { text, source, target } });
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
-      // The owned Render service may be sleeping or temporarily unavailable; use the open fallback.
+      // The free Render instance can restart while loading both directions; use the open fallback.
     }
   }
   return myMemory(text, source, target, signal);
@@ -123,16 +127,6 @@ export async function translatePiece(text: string, source: string, target: strin
     const error = new Error("Перевод остановлен.");
     error.name = "AbortError";
     throw error;
-  }
-  if (source === "auto" && (target === "en" || target === "ru")) {
-    try {
-      return await translateWithOwnedEngine({ data: { text, source: "auto", target } });
-    } catch (error) {
-      if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
-      const detected = detectLang(text);
-      if (detected === target) return text;
-      return myMemory(text, detected, target, signal);
-    }
   }
   const src = source === "auto" ? detectLang(text) : source;
   if (src === target) return text;
