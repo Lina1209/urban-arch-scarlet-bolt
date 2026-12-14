@@ -1,4 +1,6 @@
 import { translatePhrases } from "@/lib/mirror/file-engine";
+import { decodeRtfBytes, encodeRtfBytes, extractRtfSpans, rewriteRtf } from "@/lib/mirror/rtf";
+import { shouldTranslate } from "@/lib/mirror/file-markup";
 import {
   applyCues,
   applyHtml,
@@ -30,6 +32,7 @@ const SUPPORTED = new Set([
   "epub",
   "fb2",
   "fb2zip",
+  "rtf",
   "html",
   "htm",
   "txt",
@@ -56,6 +59,7 @@ const MIME: Record<string, string> = {
   epub: "application/epub+zip",
   fb2: "application/x-fictionbook+xml;charset=utf-8",
   fb2zip: "application/zip",
+  rtf: "application/rtf",
   html: "text/html;charset=utf-8",
   htm: "text/html;charset=utf-8",
   txt: "text/plain;charset=utf-8",
@@ -241,6 +245,23 @@ export async function translateDocument(
   const filename = translatedName(file.name, target);
   const type = MIME[ext] ?? "application/octet-stream";
   const dictFor = (phrases: string[]) => translatePhrases(phrases, charLimit, translatePieces, onProgress, signal);
+
+  if (ext === "rtf") {
+    const raw = decodeRtfBytes(new Uint8Array(await file.arrayBuffer()));
+    const spans = extractRtfSpans(raw).filter((span) => shouldTranslate(span.decoded));
+    if (spans.length === 0) throw new Error("В RTF не найден текст для перевода.");
+    const phrases = spans.map((span) => span.decoded);
+    const dict = await dictFor(phrases);
+    const translated = await rewriteRtf(raw, async (items) => items.map((item) => dict.get(item) ?? item));
+    const preview = spans.map((span) => dict.get(span.decoded) ?? span.decoded).join("\n\n");
+    return {
+      blob: toBlob(encodeRtfBytes(translated), type),
+      filename,
+      fragments: new Set(phrases).size,
+      note: "RTF пересобран с сохранением исходных управляющих групп, шрифтов, абзацной разметки и встроенных объектов; изменены только найденные текстовые фрагменты. Проверьте сложные вложенные поля и кодировки.",
+      preview,
+    };
+  }
 
   if (ext === "pdf") {
     const pdf = await import("@/lib/mirror/file-pdf");

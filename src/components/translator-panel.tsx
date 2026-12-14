@@ -199,7 +199,7 @@ export function TranslatorPanel() {
             }}
           />
           <span className="font-semibold">Загрузить файл</span>
-          <span className="mt-1 text-sm text-muted">PDF со сканами, Word, Excel, ODT/ODS/ODP, EPUB, FB2/ZIP, HTML, TXT/MD, CSV/TSV, JSON, SRT/VTT; RTF и фото — текстовый режим</span>
+          <span className="mt-1 text-sm text-muted">PDF со сканами, Word, Excel, ODT/ODS/ODP, EPUB, FB2/ZIP, HTML, TXT/MD, CSV/TSV, JSON, SRT/VTT; RTF сохраняет исходную разметку; фото — текстовый режим</span>
           <span className="mt-2 text-xs text-muted">Файл целиком не загружается на переводчик: текстовые фрагменты отправляются в собственный Argos EN↔RU или в MyMemory для других языков/резерва.</span>
         </label>
         {fileName ? <p className="mt-3 text-sm">Файл: {fileName}</p> : null}
