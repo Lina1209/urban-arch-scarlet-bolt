@@ -80,78 +80,20 @@ function skipFallback(source: Uint8Array, start: number, count: number) {
       cursor += 1;
       continue;
     }
-    if (source[cursor + 1] === 39) {
-      cursor = Math.min(source.length, cursor + 4);
-      continue;
-    }
-    cursor = readControl(source, cursor).end;
-  }
-  return cursor;
-}
-
-function decodeBytes(bytes: Uint8Array, codePage: number) {
-  const label = codePage === 65001 ? "utf-8" : "windows-" + codePage;
-  try {
-    return new TextDecoder(label).decode(bytes);
-  } catch {
-    return new TextDecoder("windows-1252").decode(bytes);
-  }
-}
-
-function parseRtf(source: Uint8Array): RtfPart[] {
-  const parts: RtfPart[] = [];
-  const groups: GroupState[] = [{ skip: false, uc: 1 }];
-  let textRaw: number[] = [];
-  let textValue = "";
-  let textUc = 1;
-  let codePage = Number(/\\ansicpg(\d+)/i.exec(ascii(source.slice(0, 512)))?.[1] ?? 1252);
-
-  const flush = () => {
-    if (textRaw.length) parts.push({ kind: "text", raw: Uint8Array.from(textRaw), text: textValue, uc: textUc });
-    textRaw = [];
-    textValue = "";
-  };
-  const appendRaw = (raw: Uint8Array) => {
-    flush();
-    if (raw.length) parts.push({ kind: "raw", raw });
-  };
-  const appendText = (raw: Uint8Array, value: string, uc: number) => {
-    if (textRaw.length && textUc !== uc) flush();
-    if (!textRaw.length) textUc = uc;
-    textRaw.push(...raw);
-    textValue += value;
-  };
-
-  for (let cursor = 0; cursor < source.length;) {
-    const byte = source[cursor];
-    const state = groups[groups.length - 1];
-
-    if (byte === 123) {
-      appendRaw(source.slice(cursor, cursor + 1));
-      groups.push({ skip: state.skip || isSkippedGroup(source, cursor), uc: state.uc });
-      cursor += 1;
-      continue;
-    }
-    if (byte === 125) {
-      appendRaw(source.slice(cursor, cursor + 1));
-      if (groups.length > 1) groups.pop();
-      cursor += 1;
-      continue;
-    }
-    if (byte !== 92) {
+    if (source[cursor + 1] === 39 && /^[\\da-f]{2}$/i.test(ascii(source.slice(cursor + 2, cursor + 4)))) {
       const start = cursor;
-      while (cursor < source.length && ![92, 123, 125, 10, 13].includes(source[cursor])) cursor += 1;
+      const escapedBytes: number[] = [];
+      while (
+        source[cursor] === 92 &&
+        source[cursor + 1] === 39 &&
+        /^[\\da-f]{2}$/i.test(ascii(source.slice(cursor + 2, cursor + 4)))
+      ) {
+        escapedBytes.push(Number.parseInt(ascii(source.slice(cursor + 2, cursor + 4)), 16));
+        cursor += 4;
+      }
       const raw = source.slice(start, cursor);
       if (state.skip) appendRaw(raw);
-      else appendText(raw, decodeBytes(raw, codePage), state.uc);
-      continue;
-    }
-
-    if (source[cursor + 1] === 39 && /^[\da-f]{2}$/i.test(ascii(source.slice(cursor + 2, cursor + 4)))) {
-      const raw = source.slice(cursor, cursor + 4);
-      if (state.skip) appendRaw(raw);
-      else appendText(raw, decodeBytes(Uint8Array.of(Number.parseInt(ascii(source.slice(cursor + 2, cursor + 4)), 16)), codePage), state.uc);
-      cursor += 4;
+      else appendText(raw, decodeBytes(Uint8Array.from(escapedBytes), codePage), state.uc);
       continue;
     }
 
