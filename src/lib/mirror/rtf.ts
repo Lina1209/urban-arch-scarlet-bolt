@@ -166,6 +166,11 @@ export function extractRtfSpans(input: string): Span[] {
   return spans;
 }
 
+function encodeRtfUnit(code: number): string {
+  const signed = code > 32767 ? code - 65536 : code;
+  return `\\u${signed}?`;
+}
+
 export function encodeRtfText(value: string): string {
   let out = "";
   for (const char of value) {
@@ -173,13 +178,15 @@ export function encodeRtfText(value: string): string {
     if (char === "\\") out += "\\\\";
     else if (char === "{") out += "\\{";
     else if (char === "}") out += "\\}";
-    else if (char === "\n") out += "\\line ";
-    else if (char === "\t") out += "\\tab ";
+    else if (char === "\\n") out += "\\line ";
+    else if (char === "\\t") out += "\\tab ";
     else if (code >= 32 && code < 127) out += char;
-    else {
-      const signed = code > 32767 ? code - 65536 : code;
-      out += `\\u${signed}?`;
-    }
+    else if (code > 0xffff) {
+      const point = code - 0x10000;
+      const high = 0xd800 + (point >> 10);
+      const low = 0xdc00 + (point & 0x3ff);
+      out += encodeRtfUnit(high) + encodeRtfUnit(low);
+    } else out += encodeRtfUnit(code);
   }
   return out;
 }

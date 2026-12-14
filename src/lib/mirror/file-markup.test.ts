@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { translatePhrases } from "./file-engine.ts";
-import { extractRtfSpans, extractRtfText, rewriteRtf } from "./rtf.ts";
+import { encodeRtfText, extractRtfSpans, extractRtfText, rewriteRtf } from "./rtf.ts";
 import { isUniformBackground } from "./file-image.ts";
 import {
   applyCues,
@@ -152,6 +152,10 @@ describe("RTF format-preserving translation", () => {
     assert.ok(next.includes("\\fonttbl"));
     assert.ok(next.includes("\\pict\\pngblip 89504E47"));
     assert.doesNotMatch(next, /Hello|world/);
+  });
+
+  it("encodes supplementary Unicode characters as UTF-16 surrogate pairs", () => {
+    assert.equal(encodeRtfText("😀"), String.raw`\u-10179?\u-8704?`);
   });
 
   it("decodes legacy RTF hex bytes using the declared Windows code page", () => {
