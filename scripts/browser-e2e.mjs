@@ -160,6 +160,32 @@ async function inspectViewport(name, viewport) {
     ]);
     assert.match(download.suggestedFilename(), /\.txt$/i);
     process.stdout.write(`desktop: TXT download verified (${download.suggestedFilename()}).\n`);
+
+    const reverseSource = "Книга лежит на столе.";
+    await fileInput.setInputFiles({
+      name: "mirror-smoke-ru.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(reverseSource),
+    });
+    await page.getByText("Файл: mirror-smoke-ru", { exact: true }).waitFor();
+    await page.getByText("После перевода здесь будет весь текст.", { exact: true }).waitFor();
+    await page.locator("label.field").filter({ hasText: "С языка" }).locator("select").selectOption("ru");
+    await page.locator("label.field").filter({ hasText: "На язык" }).locator("select").selectOption("en");
+    await page.getByRole("button", { name: "Перевести", exact: true }).click();
+    process.stdout.write("desktop: Russian-to-English translation requested via MyMemory fallback.\n");
+    try {
+      await page.waitForFunction((sourceText) => {
+        const element = document.querySelector('section[aria-live="polite"] .whitespace-pre-wrap');
+        const value = element?.textContent?.trim() || "";
+        return value.length > 0 && value !== "После перевода здесь будет весь текст." && value !== sourceText;
+      }, reverseSource, { timeout: 90_000 });
+    } catch {
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(`Russian-to-English fallback did not finish. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}.`);
+    }
+    const reverseTranslation = await page.locator('section[aria-live="polite"] .whitespace-pre-wrap').innerText();
+    assert.notEqual(reverseTranslation.trim(), reverseSource);
+    process.stdout.write(`desktop: Russian-to-English fallback result rendered (${reverseTranslation.length} chars).\n`);
   }
 
   if (name === "mobile") {
