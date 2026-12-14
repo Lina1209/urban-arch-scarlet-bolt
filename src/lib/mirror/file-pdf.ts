@@ -1,4 +1,4 @@
-import { phrase, shouldTranslate } from "@/lib/files/markup";
+import { phrase, shouldTranslate } from "@/lib/mirror/file-markup";
 import { previewPathPrefix } from "@/lib/preview-path-prefix";
 
 export type PdfLine = {
