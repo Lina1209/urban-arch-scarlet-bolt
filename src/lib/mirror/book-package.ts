@@ -7,7 +7,7 @@ const ZIP_MIME = "application/zip";
 const FB2_MIME = "application/x-fictionbook+xml";
 const BLOCKS = new Set([
   "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "td", "th",
-  "figcaption", "caption", "dt", "dd", "blockquote", "subtitle",
+  "figcaption", "caption", "dt", "dd", "blockquote", "div", "section", "article", "main", "subtitle",
   "text-author", "date", "v",
 ]);
 const SKIP = new Set(["script", "style", "svg", "math", "code", "pre"]);
@@ -173,7 +173,7 @@ async function translateFb2(
     return { blob, text: result.text.join("\n\n"), extension: "fb2", blocks: result.text.length };
   }
   const JSZip = await getZip();
-  const zip = await JSZip.loadAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  const zip = await JSZip.loadAsync(bytes);
   const fb2Path = Object.keys(zip.files).find((name) => !zip.files[name].dir && name.toLowerCase().endsWith(".fb2"));
   if (!fb2Path) throw new Error("В ZIP-архиве не найден файл FB2.");
   const entry = zip.file(fb2Path);
