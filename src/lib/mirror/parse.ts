@@ -69,12 +69,12 @@ export function formatSpreadsheetSheets(sheets: Array<{ name: string; rows: unkn
   return sheets
     .map(({ name, rows }) => {
       const lines = rows
-        .map((row) => row.map((cell) => String(cell ?? "").replace(/\\s+/g, " ").trim()).join("\\t").replace(/\\t+$/g, ""))
+        .map((row) => row.map((cell) => String(cell ?? "").replace(/\s+/g, " ").trim()).join("\t").replace(/\t+$/g, ""))
         .filter((line) => line.trim().length > 0);
-      return lines.length ? `Лист: ${name}\\n${lines.join("\\n")}` : "";
+      return lines.length ? `Лист: ${name}\n${lines.join("\n")}` : "";
     })
     .filter(Boolean)
-    .join("\\n\\n");
+    .join("\n\n");
 }
 
 async function readSpreadsheet(buf: ArrayBuffer, name: string): Promise<Extracted> {
@@ -102,7 +102,7 @@ async function readSpreadsheet(buf: ArrayBuffer, name: string): Promise<Extracte
   }));
   const text = formatSpreadsheetSheets(sheets);
   if (!text) throw new Error("В книге Excel нет заполненных ячеек.");
-  return { text, title: name.replace(/\\.[^.]+$/, "") || "Книга Excel", physicalPages: null };
+  return { text, title: name.replace(/\.[^.]+$/, "") || "Книга Excel", physicalPages: null };
 }
 
 function rtfToText(raw: string) {
