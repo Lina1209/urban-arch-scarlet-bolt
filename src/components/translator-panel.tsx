@@ -5,6 +5,7 @@ import { extractFile } from "@/lib/mirror/parse";
 import { improvePath, pathLabel, planPath, type PathPlan } from "@/lib/mirror/graphite";
 import { useMirror } from "@/lib/mirror/store";
 import { engines, translateDocument } from "@/lib/mirror/translate";
+import { translateDocxWithMirror } from "@/lib/mirror/docx";
 
 const ACCEPT =
   ".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.xls,.xlsx,.pdf,.epub,.fb2,.fb2.zip,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
@@ -27,6 +28,8 @@ export function TranslatorPanel() {
   const setDraft = useMirror((state) => state.setDraft);
   const [savedNote, setSavedNote] = useState("");
   const sourceRef = useRef("");
+  const sourceFileRef = useRef<File | null>(null);
+  const [structuredDocx, setStructuredDocx] = useState<Blob | null>(null);
 
   const counted = volume.chars ? volume : countText(source);
   const pages = physicalPages ?? counted.chars / 1800;
@@ -34,6 +37,8 @@ export function TranslatorPanel() {
   async function onFile(file: File | null) {
     if (!file) return;
     setError("");
+    sourceFileRef.current = file;
+    setStructuredDocx(null);
     setTranslation("");
     setNote("");
     setBusy(true);
@@ -94,6 +99,13 @@ export function TranslatorPanel() {
     }
     setBusy(true);
     try {
+      if (sourceFileRef.current?.name.toLowerCase().endsWith(".docx")) {
+        const result = await translateDocxWithMirror(sourceFileRef.current, srcLang, tgtLang, setProgress);
+        setTranslation(result.text);
+        setStructuredDocx(result.blob);
+        setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены исходные таблицы, изображения, связи, темы, стили абзацев и параметры страниц. Проверьте смешанное форматирование внутри абзацев.`);
+        return;
+      }
       const translated = await translateDocument(text, srcLang, tgtLang, [], [], setProgress, {
         maxChunks: Math.ceil(text.length / 400) + 1,
       });
@@ -128,6 +140,15 @@ export function TranslatorPanel() {
 
   function download() {
     if (!translation) return;
+    if (structuredDocx) {
+      const url = URL.createObjectURL(structuredDocx);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${fileTitle().replace(/\\.docx(?= —)/i, "")}.docx`;
+      link.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
     downloadText(translation, fileTitle());
   }
 
