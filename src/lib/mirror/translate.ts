@@ -1,12 +1,9 @@
 import { translateWithOwnedEngine } from "./libretranslate";
+import { shouldUseOwnedArgos } from "./translate-routing";
 import { memoRecall, memoRemember, memoStats } from "./memo";
 import type { GlossaryEntry, MemoryPair } from "./model";
 
 const CHUNK = 450;
-
-export function shouldUseOwnedArgos(source: string, target: string): boolean {
-  return source === "en" && target === "ru";
-}
 
 export function detectLang(text: string) {
   const sample = text.slice(0, 4000);
