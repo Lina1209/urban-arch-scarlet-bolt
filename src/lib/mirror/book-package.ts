@@ -202,7 +202,7 @@ async function translateOdt(
   zip.file("content.xml", result.xml);
   onProgress("Собираем ODT, сохраняя стили, таблицы, изображения и ресурсы");
   const blob = await zip.generateAsync({ type: "blob", mimeType: ODT_MIME });
-  return { blob, text: result.text.join("\\n\\n"), extension: "odt", blocks: result.text.length };
+  return { blob, text: result.text.join("\n\n"), extension: "odt", blocks: result.text.length };
 }
 
 export async function translateOdtWithMirror(
