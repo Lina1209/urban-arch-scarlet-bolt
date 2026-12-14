@@ -33,6 +33,9 @@ const SUPPORTED = new Set([
   "fb2",
   "fb2zip",
   "rtf",
+  "jpg",
+  "jpeg",
+  "png",
   "html",
   "htm",
   "txt",
@@ -60,6 +63,9 @@ const MIME: Record<string, string> = {
   fb2: "application/x-fictionbook+xml;charset=utf-8",
   fb2zip: "application/zip",
   rtf: "application/rtf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
   html: "text/html;charset=utf-8",
   htm: "text/html;charset=utf-8",
   txt: "text/plain;charset=utf-8",
@@ -245,6 +251,17 @@ export async function translateDocument(
   const filename = translatedName(file.name, target);
   const type = MIME[ext] ?? "application/octet-stream";
   const dictFor = (phrases: string[]) => translatePhrases(phrases, charLimit, translatePieces, onProgress, signal);
+
+  if (ext === "jpg" || ext === "jpeg" || ext === "png") {
+    const image = await translateImageFile(file, source, target, dictFor, onProgress, signal);
+    return {
+      blob: image.blob,
+      filename,
+      fragments: image.fragments,
+      note: `JPG/PNG сохранён в исходном формате и размере. Текст заменён только в областях с однородным фоном; пропущено строк: ${image.skipped}. JPEG перекодирован, поэтому метаданные камеры могут не сохраниться.`,
+      preview: image.preview,
+    };
+  }
 
   if (ext === "rtf") {
     const raw = decodeRtfBytes(new Uint8Array(await file.arrayBuffer()));
