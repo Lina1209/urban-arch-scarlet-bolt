@@ -1,4 +1,4 @@
-import { shouldTranslate } from "./file-markup";
+import { shouldTranslate } from "./file-markup.ts";
 
 const SKIP = new Set([
   "fonttbl",
