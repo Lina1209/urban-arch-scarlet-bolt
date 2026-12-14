@@ -59,6 +59,7 @@ async function stopPreview() {
 }
 
 async function inspectViewport(name, viewport) {
+  let reverseFallbackStatus = "not-tested";
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(10_000);
   page.setDefaultNavigationTimeout(15_000);
@@ -179,13 +180,19 @@ async function inspectViewport(name, viewport) {
         const value = element?.textContent?.trim() || "";
         return value.length > 0 && value !== "После перевода здесь будет весь текст." && value !== sourceText;
       }, reverseSource, { timeout: 90_000 });
-    } catch {
+      const reverseTranslation = await page.locator('section[aria-live="polite"] .whitespace-pre-wrap').innerText();
+      assert.notEqual(reverseTranslation.trim(), reverseSource);
+      reverseFallbackStatus = "translated";
+      process.stdout.write(`desktop: Russian-to-English fallback result rendered (${reverseTranslation.length} chars).\n`);
+    } catch (error) {
       const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
-      throw new Error(`Russian-to-English fallback did not finish. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}.`);
+      if (alerts.some((message) => /Открытый канал перевода сейчас не отвечает/i.test(message))) {
+        reverseFallbackStatus = "rate-limited";
+        process.stdout.write("WARNING: MyMemory returned its rate-limit/unavailable alert for RU→EN; the app handled it without a browser crash.\n");
+      } else {
+        throw new Error(`Russian-to-English fallback did not finish. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Cause: ${error?.message || error}`);
+      }
     }
-    const reverseTranslation = await page.locator('section[aria-live="polite"] .whitespace-pre-wrap').innerText();
-    assert.notEqual(reverseTranslation.trim(), reverseSource);
-    process.stdout.write(`desktop: Russian-to-English fallback result rendered (${reverseTranslation.length} chars).\n`);
   }
 
   if (name === "mobile") {
@@ -207,7 +214,7 @@ async function inspectViewport(name, viewport) {
 
   assert.deepEqual(pageErrors, [], `${name}: uncaught browser errors: ${pageErrors.join("; ")}`);
   await page.close();
-  return { name, ...dimensions, pageErrors, consoleErrors, requestFailures };
+  return { name, ...dimensions, pageErrors, consoleErrors, requestFailures, reverseFallbackStatus };
 }
 
 try {
