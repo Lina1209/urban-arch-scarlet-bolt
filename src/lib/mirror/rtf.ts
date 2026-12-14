@@ -186,8 +186,8 @@ export function encodeRtfText(value: string): string {
 
 export function alignRtfText(source: string, translated: string): string {
   if (!translated) return source;
-  const lead = /^\\s*/.exec(source)?.[0] ?? "";
-  const trail = /\\s*$/.exec(source)?.[0] ?? "";
+  const lead = /^\s*/.exec(source)?.[0] ?? "";
+  const trail = /\s*$/.exec(source)?.[0] ?? "";
   const core = translated.trim();
   return core ? `${lead}${core}${trail}` : source;
 }
