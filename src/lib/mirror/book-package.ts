@@ -94,7 +94,7 @@ async function translateMarkup(
     const translated = await translateBlock(original.trim());
     if (!translated.trim()) throw new Error(`Перевод фрагмента в ${label} пустой. Исходная книга не изменена.`);
     nodes[0].textContent = preserveOuterWhitespace(original, translated);
-    if (/^\\s|\\s$/.test(nodes[0].textContent ?? "")) nodes[0].parentElement?.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+    if (/^\s|\s$/.test(nodes[0].textContent ?? "")) nodes[0].parentElement?.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
     for (const node of nodes.slice(1)) node.textContent = "";
     output.push(translated.trim());
   }
@@ -104,7 +104,7 @@ async function translateMarkup(
 
 async function getZip() {
   await loadZip();
-  return (window as unknown as { JSZip: { loadAsync: (data: ArrayBuffer) => Promise<ZipArchive> } }).JSZip;
+  return (window as unknown as { JSZip: { loadAsync: (data: ArrayBuffer | Uint8Array) => Promise<ZipArchive> } }).JSZip;
 }
 
 function zipPath(base: string, href: string) {
@@ -138,9 +138,9 @@ async function translateEpub(
     const id = item.getAttribute("id");
     const href = item.getAttribute("href");
     const media = item.getAttribute("media-type") || "";
-    if (id && href && (media.includes("xhtml") || /\\.(xhtml|html?)$/i.test(href))) manifest.set(id, href);
+    if (id && href && (media.includes("xhtml") || /\.(xhtml|html?)$/i.test(href))) manifest.set(id, href);
   }
-  const names = [...manifest.values()].map((href) => zipPath(base, href));
+  const names = [...manifest.values()].filter((href) => !/^(?:[a-z]+:|\\/)/i.test(href)).map((href) => zipPath(base, href));
   const translated: string[] = [];
   for (const name of [...new Set(names)]) {
     const entry = zip.file(name);
@@ -155,7 +155,7 @@ async function translateEpub(
   if (!translated.length) throw new Error("В EPUB не найдено текстовых блоков для перевода.");
   onProgress("Собираем EPUB, сохраняя обложку, изображения, стили и метаданные");
   const blob = await zip.generateAsync({ type: "blob", mimeType: XHTML_MIME });
-  return { blob, text: translated.join("\\n\\n"), extension: "epub", blocks: translated.length };
+  return { blob, text: translated.join("\n\n"), extension: "epub", blocks: translated.length };
 }
 
 async function translateFb2(
@@ -170,7 +170,7 @@ async function translateFb2(
     const result = await translateMarkup(xml, "fb2", translateBlock, onProgress, file.name);
     if (!result.text.length) throw new Error("В FB2 не найдено текстовых абзацев для перевода.");
     const blob = new Blob([result.xml], { type: FB2_MIME });
-    return { blob, text: result.text.join("\\n\\n"), extension: "fb2", blocks: result.text.length };
+    return { blob, text: result.text.join("\n\n"), extension: "fb2", blocks: result.text.length };
   }
   const JSZip = await getZip();
   const zip = await JSZip.loadAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
@@ -184,7 +184,7 @@ async function translateFb2(
   zip.file(fb2Path, result.xml);
   onProgress("Собираем FB2 ZIP, сохраняя вложенные изображения");
   const blob = await zip.generateAsync({ type: "blob", mimeType: ZIP_MIME });
-  return { blob, text: result.text.join("\\n\\n"), extension: "zip", blocks: result.text.length };
+  return { blob, text: result.text.join("\n\n"), extension: "zip", blocks: result.text.length };
 }
 
 export async function translateEpubWithMirror(
