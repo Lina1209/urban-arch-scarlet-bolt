@@ -58,3 +58,9 @@ test("translated words stay distributed across original inline formatting runs",
 test("inline formatting distribution keeps whitespace-only XML text nodes", () => {
   assert.deepEqual(distributeTranslatedSegments(["A", " ", "B"], "Новый текст"), ["Новый", " ", "текст"]);
 });
+
+test("translation keeps necessary spaces when original style runs touch", () => {
+  const segments = distributeTranslatedSegments(["Alpha", "Beta"], "Привет мир");
+  assert.deepEqual(segments, ["Привет ", "мир"]);
+  assert.equal(segments.join(""), "Привет мир");
+});
