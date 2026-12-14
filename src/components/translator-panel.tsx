@@ -110,7 +110,7 @@ export function TranslatorPanel() {
         setTranslation(result.text);
         setStructuredExport(result.blob);
         setStructuredExportExtension("docx");
-        setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены таблицы, изображения, связи, темы, стили абзацев, колонтитулы и параметры страниц. Внутри абзаца текст переносится в стиль первого фрагмента — смешанное форматирование может измениться.`);
+        setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены таблицы, изображения, связи, темы, стили абзацев, колонтитулы и параметры страниц. Текст распределяется по исходным фрагментам; стили сохраняются, но выделение конкретных слов может сместиться.`);
         return;
       }
       if (originalFile && originalName.endsWith(".odt")) {
@@ -118,7 +118,7 @@ export function TranslatorPanel() {
         setTranslation(result.text);
         setStructuredExport(result.blob);
         setStructuredExportExtension("odt");
-        setNote(`Готов ODT: ${result.blocks} текстовых блоков. Сохранены исходный пакет, таблицы, изображения, стили и настройки документа. Смешанное форматирование отдельных фрагментов может измениться.`);
+        setNote(`Готов ODT: ${result.blocks} текстовых блоков. Сохранены исходный пакет, таблицы, изображения, стили и настройки документа. Стили текста остаются, но выделение отдельных слов может сместиться.`);
         return;
       }
       if (originalFile && originalName.endsWith(".xlsx")) {
@@ -126,7 +126,7 @@ export function TranslatorPanel() {
         setTranslation(result.text);
         setStructuredExport(result.blob);
         setStructuredExportExtension("xlsx");
-        setNote(`Готов XLSX: ${result.cells} текстовых ячеек. Сохранены листы, формулы, стили ячеек, диаграммы, изображения и структура книги. Смешанное форматирование внутри одной ячейки может измениться.`);
+        setNote(`Готов XLSX: ${result.cells} текстовых ячеек. Сохранены листы, формулы, стили ячеек, диаграммы, изображения и структура книги. Стили rich text сохраняются по исходным фрагментам, но границы выделения могут сместиться.`);
         return;
       }
       if (originalFile && originalName.endsWith(".epub")) {
@@ -134,7 +134,7 @@ export function TranslatorPanel() {
         setTranslation(result.text);
         setStructuredExport(result.blob);
         setStructuredExportExtension(result.extension);
-        setNote(`Готов EPUB: ${result.blocks} текстовых блоков. Сохранены исходный пакет, обложка, изображения, CSS, метаданные и связи. Проверьте смешанное форматирование.`);
+        setNote(`Готов EPUB: ${result.blocks} текстовых блоков. Сохранены исходный пакет, обложка, изображения, CSS, метаданные и связи. Форматирование фрагментов сохраняется приблизительно по исходным границам.`);
         return;
       }
       if (originalFile && (originalName.endsWith(".fb2") || originalName.endsWith(".fb2.zip"))) {
@@ -142,7 +142,7 @@ export function TranslatorPanel() {
         setTranslation(result.text);
         setStructuredExport(result.blob);
         setStructuredExportExtension(originalName.endsWith(".fb2.zip") ? "fb2.zip" : result.extension);
-        setNote(`Готов FB2: ${result.blocks} текстовых блоков. Сохранены XML-структура и вложенные изображения (если книга была в ZIP). Проверьте смешанное форматирование.`);
+        setNote(`Готов FB2: ${result.blocks} текстовых блоков. Сохранены XML-структура и вложенные изображения (если книга была в ZIP). Форматирование фрагментов сохраняется приблизительно по исходным границам.`);
         return;
       }
       const translated = await translateDocument(text, srcLang, tgtLang, [], [], setProgress, {

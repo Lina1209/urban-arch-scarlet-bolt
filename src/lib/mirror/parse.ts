@@ -4,8 +4,51 @@ export type Extracted = { text: string; title: string; physicalPages: number | n
 export function preserveOuterWhitespace(original: string, translated: string) {
   const leading = /^\s*/.exec(original)?.[0] ?? "";
   const trailing = /\s*$/.exec(original)?.[0] ?? "";
-  return `${leading}${translated.trim()}${trailing}`;
+  return leading + translated.trim() + trailing;
 }
+
+/**
+ * Keep the original number and order of inline text runs while distributing
+ * translated words by each run's original text length.
+ */
+export function distributeTranslatedSegments(originalSegments: string[], translated: string) {
+  const words = translated.match(/\S+\s*/g) ?? [];
+  if (!originalSegments.length) return [];
+  if (originalSegments.length === 1) return [preserveOuterWhitespace(originalSegments[0], translated)];
+  const weights = originalSegments.map((segment) => segment.trim().length);
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  if (!totalWeight || !words.length) return originalSegments.map((segment) => segment);
+  const nonEmptyAfter = (index: number) => weights.slice(index + 1).filter((weight) => weight > 0).length;
+  const result: string[] = [];
+  let consumed = 0;
+  let cumulativeWeight = 0;
+  for (let index = 0; index < originalSegments.length; index++) {
+    const segment = originalSegments[index];
+    const weight = weights[index];
+    if (!weight) {
+      result.push(segment);
+      continue;
+    }
+    cumulativeWeight += weight;
+    const remainingRuns = nonEmptyAfter(index);
+    let end = index === originalSegments.length - 1
+      ? words.length
+      : Math.round((cumulativeWeight / totalWeight) * words.length);
+    if (words.length - consumed > remainingRuns) end = Math.max(end, consumed + 1);
+    end = Math.min(words.length - remainingRuns, Math.max(consumed, end));
+    let chunk = words.slice(consumed, end).join("").trimStart();
+    const leading = /^\s*/.exec(segment)?.[0] ?? "";
+    const trailing = /\s*$/.exec(segment)?.[0] ?? "";
+    const nextLeading = index < originalSegments.length - 1
+      ? /^\s*/.exec(originalSegments[index + 1])?.[0] ?? ""
+      : "";
+    if (trailing || nextLeading) chunk = chunk.trimEnd();
+    result.push(leading + chunk + trailing);
+    consumed = end;
+  }
+  return result;
+}
+
 
 
 const PDF = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";

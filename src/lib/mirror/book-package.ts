@@ -1,4 +1,4 @@
-import { preserveOuterWhitespace } from "./parse";
+import { distributeTranslatedSegments } from "./parse";
 import { translateDocument } from "./translate";
 
 const JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
@@ -92,14 +92,16 @@ async function translateMarkup(
   const output: string[] = [];
   for (const element of candidates) {
     const nodes = collectTextNodes(element);
-    const original = nodes.map((node) => node.textContent ?? "").join("");
+    const originalSegments = nodes.map((node) => node.textContent ?? "");
+    const original = originalSegments.join("");
     if (!original.trim()) continue;
     onProgress(`Переводим ${kind.toUpperCase()}: фрагмент ${output.length + 1}`);
     const translated = await translateBlock(original.trim());
     if (!translated.trim()) throw new Error(`Перевод фрагмента в ${label} пустой. Исходная книга не изменена.`);
-    nodes[0].textContent = preserveOuterWhitespace(original, translated);
-    if (/^\s|\s$/.test(nodes[0].textContent ?? "")) nodes[0].parentElement?.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
-    for (const node of nodes.slice(1)) node.textContent = "";
+    const distributed = distributeTranslatedSegments(originalSegments, translated);
+    nodes.forEach((node, index) => {
+      node.textContent = distributed[index] ?? "";
+    });
     output.push(translated.trim());
   }
   if (!output.length) return { xml, text: [] as string[] };

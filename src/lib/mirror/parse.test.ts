@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatSpreadsheetSheets, needsPdfOcr, preferRecognizedText, preserveOuterWhitespace } from "./parse.ts";
+import { distributeTranslatedSegments, formatSpreadsheetSheets, needsPdfOcr, preferRecognizedText, preserveOuterWhitespace } from "./parse.ts";
 
 test("PDF pages with substantial embedded text do not require OCR", () => {
   assert.equal(needsPdfOcr("A".repeat(41)), false);
@@ -47,4 +47,20 @@ test("Excel extraction ignores empty rows and empty sheets", () => {
 test("structured export preserves whitespace surrounding translated paragraphs", () => {
   assert.equal(preserveOuterWhitespace("  original paragraph  ", " translated paragraph "), "  translated paragraph  ");
   assert.equal(preserveOuterWhitespace("\n\ttext", "new text"), "\n\tnew text");
+});
+
+test("translated words stay distributed across original inline formatting runs", () => {
+  const segments = distributeTranslatedSegments(["Bold ", "normal", " italic"], "New bold ordinary italic text");
+  assert.deepEqual(segments, ["New ", "bold ordinary", " italic text"]);
+  assert.equal(segments.join(""), "New bold ordinary italic text");
+});
+
+test("inline formatting distribution keeps whitespace-only XML text nodes", () => {
+  assert.deepEqual(distributeTranslatedSegments(["A", " ", "B"], "Новый текст"), ["Новый", " ", "текст"]);
+});
+
+test("translation keeps necessary spaces when original style runs touch", () => {
+  const segments = distributeTranslatedSegments(["Alpha", "Beta"], "Привет мир");
+  assert.deepEqual(segments, ["Привет ", "мир"]);
+  assert.equal(segments.join(""), "Привет мир");
 });

@@ -1,5 +1,5 @@
 import { translateDocument } from "./translate";
-import { preserveOuterWhitespace } from "./parse";
+import { distributeTranslatedSegments } from "./parse";
 
 const JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
 const WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -91,18 +91,19 @@ export async function translateDocxPackage(
     const paragraphs = [...doc.getElementsByTagNameNS(WORD_NS, "p")];
     for (const paragraph of paragraphs) {
       const nodes = paragraphTextNodes(paragraph);
-      const original = nodes.map((node) => node.textContent ?? "").join("");
+      const originalSegments = nodes.map((node) => node.textContent ?? "");
+      const original = originalSegments.join("");
       if (!original.trim() || hasFieldCode(paragraph)) continue;
       total += 1;
       onProgress(`Переводим структуру Word: абзац ${total}`);
       const translated = await translateParagraph(original.trim());
       if (!translated.trim()) throw new Error(`Перевод абзаца ${total} пустой. Исходный файл не изменён.`);
       if (nodes.length) {
-        nodes[0].textContent = preserveOuterWhitespace(original, translated);
-        if (/^\s|\s$/.test(nodes[0].textContent ?? "")) {
-          nodes[0].setAttributeNS(XML_NS, "xml:space", "preserve");
-        }
-        for (const node of nodes.slice(1)) node.textContent = "";
+        const distributed = distributeTranslatedSegments(originalSegments, translated);
+        nodes.forEach((node, index) => {
+          node.textContent = distributed[index] ?? "";
+          if (/^\s|\s$/.test(node.textContent ?? "")) node.setAttributeNS(XML_NS, "xml:space", "preserve");
+        });
       }
       translatedParagraphs.push(translated.trim());
     }
