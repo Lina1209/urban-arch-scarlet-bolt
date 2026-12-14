@@ -163,25 +163,46 @@ async function readPdf(buf: ArrayBuffer, onProgress: (label: string) => void, fo
       .join(" ")
       .replace(/\s+/g, " ")
       .trim();
-    if (!forceOcr && text.length > 40) {
+    if (!needsPdfOcr(text, forceOcr)) {
       parts.push(text);
+      page.cleanup?.();
       continue;
     }
-    if (ocrPages >= 6) continue;
     ocrPages += 1;
-    onProgress(`Распознаём скан, страница ${i}`);
+    onProgress(`Распознаём скан, страница ${i} из ${pdf.numPages}`);
     const viewport = page.getViewport({ scale: 1.4 });
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     const ctx = canvas.getContext("2d");
-    if (!ctx) continue;
-    await page.render({ canvasContext: ctx, viewport }).promise;
-    const recognized = await ocrImage(canvas);
-    if (recognized) parts.push(recognized);
+    if (!ctx) {
+      if (text) parts.push(text);
+      page.cleanup?.();
+      continue;
+    }
+    try {
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const recognized = await ocrImage(canvas);
+      const pageText = preferRecognizedText(text, recognized);
+      if (pageText) parts.push(pageText);
+    } finally {
+      // Release the potentially large page bitmap before moving to the next page.
+      canvas.width = 0;
+      canvas.height = 0;
+      page.cleanup?.();
+    }
   }
   if (!parts.length) throw new Error("В PDF не нашлось текста. Если это скан, попробуйте фото страницы целиком.");
   return { text: parts.join("\n\n"), title: "Документ PDF", physicalPages: pdf.numPages };
+}
+
+export function needsPdfOcr(text: string, forceOcr = false) {
+  return forceOcr || text.trim().length <= 40;
+}
+
+/** Prefer OCR for scanned pages, but never discard embedded text if OCR returns nothing. */
+export function preferRecognizedText(embeddedText: string, recognizedText: string) {
+  return recognizedText.trim() || embeddedText.trim();
 }
 
 type PdfDocument = {
@@ -190,6 +211,7 @@ type PdfDocument = {
     getTextContent: () => Promise<{ items: Array<{ str?: string }> }>;
     getViewport: (opts: { scale: number }) => { width: number; height: number };
     render: (opts: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void> };
+    cleanup?: () => void;
   }>;
 };
 
