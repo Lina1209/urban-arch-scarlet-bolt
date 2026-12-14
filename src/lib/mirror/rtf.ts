@@ -69,7 +69,7 @@ function readControl(input: string, index: number): { word: string; num: number 
 function destinationAt(input: string, index: number): { star: boolean; word: string } {
   if (input[index] !== "\\") return { star: false, word: "" };
   if (input[index + 1] === "*") {
-    let cursor = index + 2;
+    const cursor = index + 2;
     if (input[cursor] === "\\") {
       const control = readControl(input, cursor + 1);
       return { star: true, word: control.word };
