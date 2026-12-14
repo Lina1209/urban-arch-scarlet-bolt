@@ -162,8 +162,8 @@ export function TranslatorPanel() {
 
   function download() {
     if (!translation) return;
-    if (structuredDocx) {
-      const url = URL.createObjectURL(structuredDocx);
+    if (structuredExport) {
+      const url = URL.createObjectURL(structuredExport);
       const link = document.createElement("a");
       link.href = url;
       link.download = `${fileTitle()}.${structuredExportExtension}`;
