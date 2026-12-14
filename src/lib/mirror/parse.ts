@@ -1,3 +1,5 @@
+import { decodeRtfBytes, extractRtfText } from "./rtf";
+
 export type Extracted = { text: string; title: string; physicalPages: number | null };
 
 /** Keep source spacing around replacement text when rebuilding structured document paragraphs. */
@@ -154,16 +156,6 @@ async function readSpreadsheet(buf: ArrayBuffer, name: string): Promise<Extracte
   const text = formatSpreadsheetSheets(sheets);
   if (!text) throw new Error("В книге Excel нет заполненных ячеек.");
   return { text, title: name.replace(/\.[^.]+$/, "") || "Книга Excel", physicalPages: null };
-}
-
-function rtfToText(raw: string) {
-  return raw
-    .replace(/\\par[d]?/g, "\n")
-    .replace(/\\'[0-9a-fA-F]{2}/g, " ")
-    .replace(/\\[a-z]+-?\d* ?/gi, "")
-    .replace(/[{}]/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 function attr(tag: string, name: string) {
@@ -412,7 +404,7 @@ export async function extractFile(
   if (["xlsx", "xls"].includes(ext) || file.type.includes("spreadsheet") || file.type.includes("excel")) return readSpreadsheet(buf, name);
   if (isPdf || ext === "pdf" || file.type === "application/pdf") return readPdf(buf, onProgress, Boolean(options?.forceOcr));
   if (isRtf || ext === "rtf") {
-    const text = rtfToText(new TextDecoder("utf-8").decode(buf));
+    const text = extractRtfText(decodeRtfBytes(bytes));
     if (!text) throw new Error("В RTF не осталось текста.");
     return { text, title, physicalPages: null };
   }
