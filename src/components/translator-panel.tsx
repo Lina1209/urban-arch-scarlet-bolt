@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { countText, LANGS } from "@/lib/mirror/model";
 import { holdSource } from "@/lib/mirror/memo";
 import { extractFile } from "@/lib/mirror/parse";
@@ -12,7 +12,11 @@ const ACCEPT =
 
 export function TranslatorPanel() {
   const addBook = useMirror((state) => state.addBook);
-  const savedBooks = useMirror((state) => state.books.filter((book) => book.origin.startsWith("перевод")));
+  const books = useMirror((state) => state.books);
+  const savedBooks = useMemo(
+    () => books.filter((book) => book.origin.startsWith("перевод")),
+    [books],
+  );
   const [source, setSource] = useState("");
   const [fileName, setFileName] = useState("");
   const [physicalPages, setPhysicalPages] = useState<number | null>(null);
