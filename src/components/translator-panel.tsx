@@ -7,7 +7,7 @@ import { useMirror } from "@/lib/mirror/store";
 import { engines, translateDocument } from "@/lib/mirror/translate";
 
 const ACCEPT =
-  ".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.pdf,.epub,.fb2,.fb2.zip,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,application/epub+zip,application/zip,text/plain";
+  ".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.xls,.xlsx,.pdf,.epub,.fb2,.fb2.zip,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
 
 export function TranslatorPanel() {
   const addBook = useMirror((state) => state.addBook);
@@ -152,7 +152,7 @@ export function TranslatorPanel() {
             }}
           />
           <span className="font-semibold">Загрузить файл</span>
-          <span className="mt-1 text-sm text-muted">TXT, RTF, HTML, Word, ODT, PDF, EPUB, FB2, FB2.ZIP и фото страницы</span>
+          <span className="mt-1 text-sm text-muted">TXT, RTF, HTML, Word, Excel, ODT, PDF, EPUB, FB2, FB2.ZIP и фото страницы</span>
         </label>
         {fileName ? <p className="mt-3 text-sm">Файл: {fileName}</p> : null}
         <h2 className="mt-4 font-display text-2xl">Счётчик файла</h2>
