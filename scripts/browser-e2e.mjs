@@ -158,7 +158,7 @@ async function inspectViewport(name, viewport) {
       page.waitForEvent("download"),
       page.getByRole("button", { name: "Скачать TXT", exact: true }).click(),
     ]);
-    assert.match(download.suggestedFilename(), /\\.txt$/i);
+    assert.match(download.suggestedFilename(), /\.txt$/i);
     process.stdout.write(`desktop: TXT download verified (${download.suggestedFilename()}).\n`);
   }
 
