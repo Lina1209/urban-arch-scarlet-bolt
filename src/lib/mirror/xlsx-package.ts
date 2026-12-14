@@ -1,4 +1,4 @@
-import { preserveOuterWhitespace } from "./parse";
+import { distributeTranslatedSegments } from "./parse";
 import { translateDocument } from "./translate";
 
 const JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
@@ -54,16 +54,19 @@ async function translateContainer(
   count: number,
 ) {
   const nodes = collectTextNodes(container);
-  const original = nodes.map((node) => node.textContent ?? "").join("");
+  const originalSegments = nodes.map((node) => node.textContent ?? "");
+  const original = originalSegments.join("");
   if (!original.trim()) return null;
   onProgress(`Переводим Excel: ячейка/строка текста ${count}`);
   const translated = await translateCell(original.trim());
   if (!translated.trim()) throw new Error(`Перевод Excel-фрагмента ${count} пустой. Исходная книга не изменена.`);
-  nodes[0].textContent = preserveOuterWhitespace(original, translated);
-  if (/^\s|\s$/.test(nodes[0].textContent ?? "")) {
-    nodes[0].parentElement?.setAttributeNS(XML_NS, "xml:space", "preserve");
-  }
-  for (const node of nodes.slice(1)) node.textContent = "";
+  const distributed = distributeTranslatedSegments(originalSegments, translated);
+  nodes.forEach((node, index) => {
+    node.textContent = distributed[index] ?? "";
+    if (/^\s|\s$/.test(node.textContent ?? "")) {
+      node.parentElement?.setAttributeNS(XML_NS, "xml:space", "preserve");
+    }
+  });
   return translated.trim();
 }
 
