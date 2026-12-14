@@ -1,3 +1,4 @@
+import { translateWithOwnedEngine } from "./libretranslate.server";
 import { memoRecall, memoRemember, memoStats } from "./memo";
 import type { GlossaryEntry, MemoryPair } from "./model";
 
@@ -75,7 +76,7 @@ export function splitForMemory(text: string) {
 }
 
 export const engines = {
-  open: { id: "open", label: "Открытый канал", ready: true },
+  open: { id: "open", label: "Свой Argos EN↔RU + резерв MyMemory", ready: true },
   google: { id: "google", label: "Google Переводчик", ready: false },
 } as const;
 
@@ -104,6 +105,14 @@ async function myMemory(text: string, source: string, target: string, signal?: A
 async function translateChunk(text: string, source: string, target: string, engine: "open" | "google" = "open", signal?: AbortSignal) {
   if (engine === "google") {
     throw new Error("Google Переводчик ещё не подключён. Вёрстка редакции сохраняется — канал подменится, когда появится ключ.");
+  }
+  if ((source === "en" && target === "ru") || (source === "ru" && target === "en")) {
+    try {
+      return await translateWithOwnedEngine({ data: { text, source, target } });
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
+      // The owned Render service may be sleeping or temporarily unavailable; use the open fallback.
+    }
   }
   return myMemory(text, source, target, signal);
 }
