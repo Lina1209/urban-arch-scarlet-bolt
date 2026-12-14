@@ -23,9 +23,10 @@ export function distributeTranslatedSegments(originalSegments: string[], transla
   let consumed = 0;
   let cumulativeWeight = 0;
   for (let index = 0; index < originalSegments.length; index++) {
+    const segment = originalSegments[index];
     const weight = weights[index];
     if (!weight) {
-      result.push(originalSegments[index]);
+      result.push(segment);
       continue;
     }
     cumulativeWeight += weight;
@@ -35,8 +36,14 @@ export function distributeTranslatedSegments(originalSegments: string[], transla
       : Math.round((cumulativeWeight / totalWeight) * words.length);
     if (words.length - consumed > remainingRuns) end = Math.max(end, consumed + 1);
     end = Math.min(words.length - remainingRuns, Math.max(consumed, end));
-    const chunk = words.slice(consumed, end).join("").trim();
-    result.push(preserveOuterWhitespace(originalSegments[index], chunk));
+    let chunk = words.slice(consumed, end).join("").trimStart();
+    const leading = /^\s*/.exec(segment)?.[0] ?? "";
+    const trailing = /\s*$/.exec(segment)?.[0] ?? "";
+    const nextLeading = index < originalSegments.length - 1
+      ? /^\s*/.exec(originalSegments[index + 1])?.[0] ?? ""
+      : "";
+    if (trailing || nextLeading) chunk = chunk.trimEnd();
+    result.push(leading + chunk + trailing);
     consumed = end;
   }
   return result;
