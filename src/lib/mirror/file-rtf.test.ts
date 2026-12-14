@@ -53,3 +53,8 @@ test("RTF export preserves binary picture bytes exactly", () => {
   );
   assert.notEqual(position, -1);
 });
+
+test("RTF parser decodes contiguous UTF-8 hex escapes", () => {
+  const source = String.raw`{\\rtf1\\ansi\\ansicpg65001\\uc1 \\'d0\\'9f\\'d1\\'80\\'d0\\'b8\\'d0\\'b2\\'d0\\'b5\\'d1\\'82}`;
+  assert.deepEqual(harvestRtf(new TextEncoder().encode(source)).phrases, ["Привет"]);
+});
