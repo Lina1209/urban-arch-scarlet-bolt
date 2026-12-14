@@ -77,7 +77,7 @@ export type TranslatedDocument = {
 };
 
 export function fileExtension(name: string): string | null {
-  if (/\\.fb2\\.zip$/i.test(name.trim())) return "fb2zip";
+  if (/\.fb2\.zip$/i.test(name.trim())) return "fb2zip";
   const match = /\.([a-z0-9]+)$/i.exec(name.trim());
   if (!match) return null;
   const ext = match[1].toLowerCase();
@@ -96,7 +96,7 @@ export function unsupportedReason(name: string): string | null {
 export function translatedName(name: string, lang: string): string {
   const clean = lang.replace(/[^\w.-]+/g, "") || "translated";
   const safe = name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "document";
-  if (/\\.fb2\\.zip$/i.test(safe)) return `${safe.replace(/\\.fb2\\.zip$/i, "")}.${clean}.fb2.zip`;
+  if (/\.fb2\.zip$/i.test(safe)) return safe.replace(/\.fb2\.zip$/i, "") + "." + clean + ".fb2.zip";
   const dot = safe.lastIndexOf(".");
   if (dot <= 0) return `${safe}.${clean}`;
   return `${safe.slice(0, dot)}.${clean}${safe.slice(dot)}`;
@@ -153,7 +153,7 @@ async function translateZip(
   }
   if (phrases.length === 0) throw new Error("В файле нет текста для перевода.");
   const dict = await dictFor(phrases);
-  const preview = phrases.map((phrase) => dict.get(phrase) ?? phrase).join("\\n\\n");
+  const preview = phrases.map((phrase) => dict.get(phrase) ?? phrase).join("\n\n");
   for (const file of files) zip.file(file.path, applyByKind(file.kind, file.xml, dict));
   const archiveCompression = ["epub", "odt", "ods", "odp"].includes(ext) ? "STORE" : "DEFLATE";
   const data = await zip.generateAsync({ type: "uint8array", compression: archiveCompression });
@@ -289,7 +289,7 @@ export async function translateDocument(
       filename,
       fragments: new Set(extracted.phrases).size,
       note: notes.join(" "),
-      preview: extracted.phrases.map((phrase) => dict.get(phrase) ?? phrase).join("\\n\\n"),
+      preview: extracted.phrases.map((phrase) => dict.get(phrase) ?? phrase).join("\n\n"),
     };
   }
 
