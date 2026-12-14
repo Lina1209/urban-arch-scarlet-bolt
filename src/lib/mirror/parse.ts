@@ -2,8 +2,8 @@ export type Extracted = { text: string; title: string; physicalPages: number | n
 
 /** Keep source spacing around replacement text when rebuilding structured document paragraphs. */
 export function preserveOuterWhitespace(original: string, translated: string) {
-  const leading = /^\\s*/.exec(original)?.[0] ?? "";
-  const trailing = /\\s*$/.exec(original)?.[0] ?? "";
+  const leading = /^\s*/.exec(original)?.[0] ?? "";
+  const trailing = /\s*$/.exec(original)?.[0] ?? "";
   return `${leading}${translated.trim()}${trailing}`;
 }
 
