@@ -127,7 +127,7 @@ export function TranslatorPanel() {
         setTranslation(translatedFile.preview);
         setStructuredExport(translatedFile.blob);
         setStructuredExportName(translatedFile.filename);
-        setStructuredExportExtension(extension === "fb2zip" ? "FB2 ZIP" : extension.toUpperCase());
+        setStructuredExportExtension(extension === "fb2zip" ? (originalName.endsWith(".fb2.zip") ? "FB2 ZIP" : "ZIP") : extension.toUpperCase());
         setNote(`${translatedFile.note} Переведено фрагментов: ${translatedFile.fragments}.`);
         return;
       }
@@ -198,7 +198,7 @@ export function TranslatorPanel() {
             }}
           />
           <span className="font-semibold">Загрузить файл</span>
-          <span className="mt-1 text-sm text-muted">TXT, RTF, HTML, Word, Excel, ODT, PDF, EPUB, FB2, FB2.ZIP и фото страницы</span>
+          <span className="mt-1 text-sm text-muted">PDF со сканами, Word, Excel, ODT/ODS/ODP, EPUB, FB2/ZIP, HTML, TXT/MD, CSV/TSV, JSON, SRT/VTT; RTF и фото — текстовый режим</span>
         </label>
         {fileName ? <p className="mt-3 text-sm">Файл: {fileName}</p> : null}
         <h2 className="mt-4 font-display text-2xl">Счётчик файла</h2>
