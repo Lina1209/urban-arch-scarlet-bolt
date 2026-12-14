@@ -3,20 +3,20 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const endpoint = "https://libretranslate-engine-lina.onrender.com/translate";
 const pairs = [
-  { source: "en", target: "ru", text: "The book is on the table." },
   { source: "ru", target: "en", text: "Книга лежит на столе." },
+  { source: "en", target: "ru", text: "The book is on the table." },
 ];
 
 async function translate(pair) {
   let lastError = "no response";
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
     try {
-      process.stdout.write(`Argos ${pair.source}->${pair.target}: attempt ${attempt}/3.\n`);
+      process.stdout.write(`Argos ${pair.source}->${pair.target}: attempt ${attempt}/6.\n`);
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { accept: "application/json", "content-type": "application/json" },
         body: JSON.stringify({ q: pair.text, source: pair.source, target: pair.target, format: "text" }),
-        signal: AbortSignal.timeout(75_000),
+        signal: AbortSignal.timeout(25_000),
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
@@ -30,10 +30,10 @@ async function translate(pair) {
       return translated;
     } catch (error) {
       lastError = error?.message || String(error);
-      if (attempt < 3) await delay(10_000);
+      if (attempt < 6) await delay(10_000);
     }
   }
-  throw new Error(`Argos ${pair.source}->${pair.target} integration failed after 3 attempts: ${lastError}`);
+  throw new Error(`Argos ${pair.source}->${pair.target} integration failed after 6 attempts: ${lastError}`);
 }
 
 for (const pair of pairs) await translate(pair);
