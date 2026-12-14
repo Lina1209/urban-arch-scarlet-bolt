@@ -142,7 +142,36 @@ export async function extractPdf(data: Uint8Array): Promise<PdfExtract> {
         });
       }
       const lines = linesFromGlyphs(glyphs);
-      if (lines.length === 0) imageOnly += 1;
+      if (lines.length === 0) {
+        imageOnly += 1;
+      } else if (typeof document !== "undefined" && page.rotate === 0) {
+        const viewport = page.getViewport({ scale: 1 });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (ctx) {
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvas, viewport }).promise;
+          for (const line of lines) {
+            const top = Math.max(0, viewport.height - line.y - line.size);
+            const bottom = Math.min(viewport.height, viewport.height - line.y + line.size * 0.2);
+            line.safeToReplace = isWhitePaper(ctx, {
+              x0: line.x,
+              y0: top,
+              x1: line.x + line.width,
+              y1: bottom,
+            });
+          }
+        } else {
+          lines.forEach((line) => { line.safeToReplace = false; });
+        }
+        canvas.width = 0;
+        canvas.height = 0;
+      } else {
+        lines.forEach((line) => { line.safeToReplace = false; });
+      }
       pages.push(lines);
     }
     const phrases = pages.flatMap((lines) => lines.map((line) => line.key));
