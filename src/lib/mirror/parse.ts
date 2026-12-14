@@ -1,4 +1,4 @@
-import { decodeRtfBytes, extractRtfText } from "./rtf";
+import { decodeRtfBytes, extractRtfText } from "./rtf.ts";
 
 export type Extracted = { text: string; title: string; physicalPages: number | null };
 
