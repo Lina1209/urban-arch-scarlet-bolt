@@ -8,7 +8,7 @@ import { engines, translateDocument, translatePiece } from "@/lib/mirror/transla
 import { fileExtension, translateDocument as translateFileDocument } from "@/lib/mirror/translate-file";
 
 const ACCEPT =
-  ".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.xls,.xlsx,.pdf,.epub,.fb2,.fb2.zip,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
+  ".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.ods,.odp,.xls,.xlsx,.xlsm,.pdf,.epub,.fb2,.fb2.zip,.zip,.csv,.tsv,.json,.srt,.vtt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
 
 export function TranslatorPanel() {
   const addBook = useMirror((state) => state.addBook);
