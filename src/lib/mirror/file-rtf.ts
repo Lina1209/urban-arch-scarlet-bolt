@@ -1,11 +1,11 @@
 import { phrase, shouldTranslate } from "./file-markup";
 
 type RtfPart =
-  | { kind: "raw"; raw: string }
-  | { kind: "text"; raw: string; text: string; uc: number };
+  | { kind: "raw"; raw: Uint8Array }
+  | { kind: "text"; raw: Uint8Array; text: string; uc: number };
 
 type GroupState = { skip: boolean; uc: number };
-type Control = { name?: string; symbol?: string; parameter?: number; raw: string; end: number };
+type Control = { name?: string; symbol?: string; parameter?: number; raw: Uint8Array; end: number };
 
 const SKIP_DESTINATIONS = new Set([
   "fonttbl", "colortbl", "stylesheet", "info", "pict", "object", "objdata",
@@ -30,54 +30,58 @@ const TEXT_CONTROLS: Record<string, string> = {
   rdblquote: "\u201d",
 };
 
-const SEPARATOR_CONTROLS = new Set([
-  "par", "line", "tab", "cell", "row", "nestcell", "nestrow",
-  "page", "sect", "column", "chftn",
-]);
-
-function readControl(source: string, start: number): Control {
-  let cursor = start + 1;
-  if (cursor >= source.length) return { raw: source.slice(start), end: source.length };
-  const first = source[cursor];
-  if (/[a-z]/i.test(first)) {
-    const wordStart = cursor;
-    while (cursor < source.length && /[a-z]/i.test(source[cursor])) cursor += 1;
-    const name = source.slice(wordStart, cursor).toLowerCase();
-    const numberStart = cursor;
-    if (source[cursor] === "-") cursor += 1;
-    while (cursor < source.length && /\d/.test(source[cursor])) cursor += 1;
-    const parameter = cursor > numberStart && source.slice(numberStart, cursor) !== "-"
-      ? Number.parseInt(source.slice(numberStart, cursor), 10)
-      : undefined;
-    if (source[cursor] === " ") cursor += 1;
-    return { name, parameter, raw: source.slice(start, cursor), end: cursor };
-  }
-  return { symbol: first, raw: source.slice(start, start + 2), end: Math.min(source.length, start + 2) };
+function ascii(bytes: Uint8Array) {
+  return Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
 }
 
-function isSkippedGroup(source: string, start: number) {
+function readControl(source: Uint8Array, start: number): Control {
   let cursor = start + 1;
-  while (/\s/.test(source[cursor] ?? "")) cursor += 1;
+  if (cursor >= source.length) return { raw: source.slice(start), end: source.length };
+  const first = String.fromCharCode(source[cursor]);
+  if (/[a-z]/i.test(first)) {
+    const wordStart = cursor;
+    while (cursor < source.length && /[a-z]/i.test(String.fromCharCode(source[cursor]))) cursor += 1;
+    const name = ascii(source.slice(wordStart, cursor)).toLowerCase();
+    const numberStart = cursor;
+    if (source[cursor] === 45) cursor += 1;
+    while (cursor < source.length && source[cursor] >= 48 && source[cursor] <= 57) cursor += 1;
+    const parameterText = ascii(source.slice(numberStart, cursor));
+    const parameter = cursor > numberStart && parameterText !== "-"
+      ? Number.parseInt(parameterText, 10)
+      : undefined;
+    if (source[cursor] === 32) cursor += 1;
+    return { name, parameter, raw: source.slice(start, cursor), end: cursor };
+  }
+  return {
+    symbol: first,
+    raw: source.slice(start, Math.min(source.length, start + 2)),
+    end: Math.min(source.length, start + 2),
+  };
+}
+
+function isSkippedGroup(source: Uint8Array, start: number) {
+  let cursor = start + 1;
+  while ([9, 10, 13, 32].includes(source[cursor] ?? -1)) cursor += 1;
   let starred = false;
-  if (source.slice(cursor, cursor + 2) === "\\*") {
+  if (source[cursor] === 92 && source[cursor + 1] === 42) {
     starred = true;
     cursor += 2;
-    while (/\s/.test(source[cursor] ?? "")) cursor += 1;
+    while ([9, 10, 13, 32].includes(source[cursor] ?? -1)) cursor += 1;
   }
-  if (source[cursor] !== "\\") return false;
+  if (source[cursor] !== 92) return false;
   const control = readControl(source, cursor);
   return starred || Boolean(control.name && SKIP_DESTINATIONS.has(control.name));
 }
 
-function skipFallback(source: string, start: number, count: number) {
+function skipFallback(source: Uint8Array, start: number, count: number) {
   let cursor = start;
   for (let skipped = 0; skipped < count && cursor < source.length; skipped += 1) {
-    if (source[cursor] !== "\\") {
+    if (source[cursor] !== 92) {
       cursor += 1;
       continue;
     }
-    if (source[cursor + 1] === "'" && /^[\da-f]{2}$/i.test(source.slice(cursor + 2, cursor + 4))) {
-      cursor += 4;
+    if (source[cursor + 1] === 39) {
+      cursor = Math.min(source.length, cursor + 4);
       continue;
     }
     cursor = readControl(source, cursor).end;
@@ -85,66 +89,68 @@ function skipFallback(source: string, start: number, count: number) {
   return cursor;
 }
 
-function decodeHexByte(hex: string, codePage: number) {
+function decodeBytes(bytes: Uint8Array, codePage: number) {
   const label = codePage === 65001 ? "utf-8" : "windows-" + codePage;
   try {
-    return new TextDecoder(label).decode(Uint8Array.of(Number.parseInt(hex, 16)));
+    return new TextDecoder(label).decode(bytes);
   } catch {
-    return new TextDecoder("windows-1252").decode(Uint8Array.of(Number.parseInt(hex, 16)));
+    return new TextDecoder("windows-1252").decode(bytes);
   }
 }
 
-function parseRtf(source: string): RtfPart[] {
+function parseRtf(source: Uint8Array): RtfPart[] {
   const parts: RtfPart[] = [];
   const groups: GroupState[] = [{ skip: false, uc: 1 }];
-  let textRaw = "";
+  let textRaw: number[] = [];
   let textValue = "";
   let textUc = 1;
-  let codePage = Number(/\\ansicpg(\d+)/i.exec(source.slice(0, 512))?.[1] ?? 1252);
+  let codePage = Number(/\\ansicpg(\d+)/i.exec(ascii(source.slice(0, 512)))?.[1] ?? 1252);
 
   const flush = () => {
-    if (textRaw) parts.push({ kind: "text", raw: textRaw, text: textValue, uc: textUc });
-    textRaw = "";
+    if (textRaw.length) parts.push({ kind: "text", raw: Uint8Array.from(textRaw), text: textValue, uc: textUc });
+    textRaw = [];
     textValue = "";
   };
-  const appendRaw = (raw: string) => {
+  const appendRaw = (raw: Uint8Array) => {
     flush();
-    parts.push({ kind: "raw", raw });
+    if (raw.length) parts.push({ kind: "raw", raw });
   };
-  const appendText = (raw: string, value: string, uc: number) => {
-    if (textRaw && textUc !== uc) flush();
-    if (!textRaw) textUc = uc;
-    textRaw += raw;
+  const appendText = (raw: Uint8Array, value: string, uc: number) => {
+    if (textRaw.length && textUc !== uc) flush();
+    if (!textRaw.length) textUc = uc;
+    textRaw.push(...raw);
     textValue += value;
   };
 
   for (let cursor = 0; cursor < source.length;) {
-    const char = source[cursor];
+    const byte = source[cursor];
     const state = groups[groups.length - 1];
 
-    if (char === "{") {
-      appendRaw(char);
+    if (byte === 123) {
+      appendRaw(source.slice(cursor, cursor + 1));
       groups.push({ skip: state.skip || isSkippedGroup(source, cursor), uc: state.uc });
       cursor += 1;
       continue;
     }
-    if (char === "}") {
-      appendRaw(char);
+    if (byte === 125) {
+      appendRaw(source.slice(cursor, cursor + 1));
       if (groups.length > 1) groups.pop();
       cursor += 1;
       continue;
     }
-    if (char !== "\\") {
-      if (state.skip || char === "\r" || char === "\n") appendRaw(char);
-      else appendText(char, char, state.uc);
-      cursor += 1;
+    if (byte !== 92) {
+      const start = cursor;
+      while (cursor < source.length && ![92, 123, 125, 10, 13].includes(source[cursor])) cursor += 1;
+      const raw = source.slice(start, cursor);
+      if (state.skip) appendRaw(raw);
+      else appendText(raw, decodeBytes(raw, codePage), state.uc);
       continue;
     }
 
-    if (source[cursor + 1] === "'" && /^[\da-f]{2}$/i.test(source.slice(cursor + 2, cursor + 4))) {
+    if (source[cursor + 1] === 39 && /^[\da-f]{2}$/i.test(ascii(source.slice(cursor + 2, cursor + 4)))) {
       const raw = source.slice(cursor, cursor + 4);
       if (state.skip) appendRaw(raw);
-      else appendText(raw, decodeHexByte(source.slice(cursor + 2, cursor + 4), codePage), state.uc);
+      else appendText(raw, decodeBytes(Uint8Array.of(Number.parseInt(ascii(source.slice(cursor + 2, cursor + 4)), 16)), codePage), state.uc);
       cursor += 4;
       continue;
     }
@@ -170,8 +176,7 @@ function parseRtf(source: string): RtfPart[] {
       continue;
     }
     if (control.name === "u" && control.parameter !== undefined) {
-      const fallbackCount = state.uc;
-      const fallbackEnd = skipFallback(source, control.end, fallbackCount);
+      const fallbackEnd = skipFallback(source, control.end, state.uc);
       const raw = source.slice(cursor, fallbackEnd);
       const codeUnit = control.parameter < 0 ? control.parameter + 65536 : control.parameter;
       if (state.skip) appendRaw(raw);
@@ -198,26 +203,14 @@ function parseRtf(source: string): RtfPart[] {
       continue;
     }
 
-    if (control.name && SEPARATOR_CONTROLS.has(control.name)) appendRaw(control.raw);
-    else appendRaw(control.raw);
+    appendRaw(control.raw);
     cursor = control.end;
   }
   flush();
   return parts;
 }
 
-export function decodeRtfBytes(bytes: Uint8Array) {
-  const header = new TextDecoder("windows-1252").decode(bytes.slice(0, 512));
-  const codePage = Number(/\\ansicpg(\d+)/i.exec(header)?.[1] ?? 1252);
-  const label = codePage === 65001 ? "utf-8" : "windows-" + codePage;
-  try {
-    return new TextDecoder(label).decode(bytes);
-  } catch {
-    return new TextDecoder("windows-1252").decode(bytes);
-  }
-}
-
-export function harvestRtf(source: string) {
+export function harvestRtf(source: Uint8Array) {
   const parts = parseRtf(source);
   const phrases: string[] = [];
   for (const part of parts) {
@@ -250,17 +243,32 @@ function encodeRtfText(value: string, originalUc: number) {
     }
   }
   if (changedUc && originalUc !== 1) output += "\\uc" + originalUc;
-  return output;
+  return new TextEncoder().encode(output);
 }
 
 export function applyRtf(parts: RtfPart[], dict: Map<string, string>) {
-  return parts.map((part) => {
-    if (part.kind === "raw") return part.raw;
+  const output: Uint8Array[] = [];
+  for (const part of parts) {
+    if (part.kind === "raw") {
+      output.push(part.raw);
+      continue;
+    }
     const key = phrase(part.text);
     const translated = dict.get(key);
-    if (!translated || translated === key) return part.raw;
+    if (!translated || translated === key) {
+      output.push(part.raw);
+      continue;
+    }
     const leading = /^\s*/.exec(part.text)?.[0] ?? "";
     const trailing = /\s*$/.exec(part.text)?.[0] ?? "";
-    return encodeRtfText(leading + translated + trailing, part.uc);
-  }).join("");
+    output.push(encodeRtfText(leading + translated + trailing, part.uc));
+  }
+  const length = output.reduce((sum, chunk) => sum + chunk.length, 0);
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of output) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
 }
