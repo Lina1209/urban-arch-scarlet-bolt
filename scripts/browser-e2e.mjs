@@ -19,18 +19,12 @@ async function startPreview() {
       throw new Error(`Production preview exited early (code ${preview.exitCode}).\n${previewLogs}`);
     }
     try {
-      const response = await fetch(baseUrl, { signal: AbortSignal.timeout(1000) });
-      const body = await response.text();
-      lastResponse = `HTTP ${response.status}: ${body.slice(0, 180)}`;
+      const response = await fetch(baseUrl, { method: "HEAD", signal: AbortSignal.timeout(1500) });
+      lastResponse = `HTTP ${response.status}`;
+      await response.body?.cancel();
       if (response.ok) {
-        await delay(250);
-        const confirmation = await fetch(baseUrl, { signal: AbortSignal.timeout(1000) });
-        const confirmationBody = await confirmation.text();
-        lastResponse = `HTTP ${confirmation.status}: ${confirmationBody.slice(0, 180)}`;
-        if (confirmation.ok) {
-          process.stdout.write(`Production preview ready at ${baseUrl}.\n`);
-          return;
-        }
+        process.stdout.write(`Production preview responded at ${baseUrl} (HTTP ${response.status}).\n`);
+        return;
       }
     } catch (error) {
       lastResponse = error?.message || String(error);
@@ -50,11 +44,14 @@ async function stopPreview() {
 
 async function inspectViewport(name, viewport) {
   const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(20_000);
+  page.setDefaultTimeout(10_000);
+  page.setDefaultNavigationTimeout(15_000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  const response = await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 20_000 });
+  process.stdout.write(`${name}: opening home page.\n`);
+  const response = await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 15_000 });
+  process.stdout.write(`${name}: home page response ${response?.status() ?? "none"}.\n`);
   assert.ok(response && response.status() < 400, `${name}: home page did not load successfully`);
   await page.getByRole("heading", { name: /Файл читается здесь и переводится целиком/i }).waitFor();
 
@@ -78,7 +75,9 @@ async function inspectViewport(name, viewport) {
   }
 
   if (name === "mobile") {
-    await page.goto(new URL("/reader", baseUrl).href, { waitUntil: "domcontentloaded", timeout: 20_000 });
+    process.stdout.write("mobile: opening reader route.\n");
+    await page.goto(new URL("/reader", baseUrl).href, { waitUntil: "domcontentloaded", timeout: 15_000 });
+    process.stdout.write("mobile: reader route loaded.\n");
     assert.ok((await page.locator("body").innerText()).length > 0, "mobile: reader route rendered an empty page");
     await page.getByRole("button", { name: "Пример" }).click();
     await page.getByText("Лист на столе", { exact: true }).first().waitFor();
@@ -110,6 +109,6 @@ try {
   if (previewLogs) process.stderr.write(`Preview server log:\n${previewLogs}\n`);
   process.exitCode = 1;
 } finally {
-  await browser?.close();
+  if (browser) await Promise.race([browser.close(), delay(5000)]);
   await stopPreview();
 }
