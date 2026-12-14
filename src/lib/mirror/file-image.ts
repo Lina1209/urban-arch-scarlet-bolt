@@ -32,7 +32,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export function imageOutputMime(fileName: string, mimeType: string): "image/png" | "image/jpeg" {
-  return mimeType.toLowerCase() === "image/png" || /\\.png$/i.test(fileName)
+  return mimeType.toLowerCase() === "image/png" || /\.png$/i.test(fileName)
     ? "image/png"
     : "image/jpeg";
 }
