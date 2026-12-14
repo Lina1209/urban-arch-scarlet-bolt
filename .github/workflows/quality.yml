@@ -65,7 +65,10 @@ jobs:
 
       - name: Desktop and mobile browser smoke
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mirror_test
           VITE_AUTH_ENABLED: "false"
         timeout-minutes: 8
         run: node scripts/browser-e2e.mjs
+
+      - name: Argos live translation integration
+        timeout-minutes: 5
+        run: node scripts/argos-smoke.mjs
