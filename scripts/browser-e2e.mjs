@@ -122,7 +122,7 @@ async function inspectViewport(name, viewport) {
     });
     process.stdout.write("desktop: test file supplied to upload input.\n");
     try {
-      await page.getByText("Файл: mirror-smoke.txt", { exact: true }).waitFor({ timeout: 10_000 });
+      await page.getByText("Файл: mirror-smoke", { exact: true }).waitFor({ timeout: 10_000 });
     } catch {
       const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 2400);
       const mainHtml = (await page.locator("main").innerHTML().catch(() => "")).slice(0, 2400);
@@ -138,6 +138,28 @@ async function inspectViewport(name, viewport) {
       );
     }
     process.stdout.write("desktop: file extraction completed.\n");
+    await page.locator("label.field").filter({ hasText: "С языка" }).locator("select").selectOption("en");
+    await page.getByRole("button", { name: "Перевести", exact: true }).click();
+    process.stdout.write("desktop: translation requested (English to Russian).\n");
+    try {
+      await page.waitForFunction(() => {
+        const element = document.querySelector('section[aria-live="polite"] .whitespace-pre-wrap');
+        const value = element?.textContent?.trim() || "";
+        return value.length > 0 && value !== "После перевода здесь будет весь текст.";
+      }, null, { timeout: 90_000 });
+    } catch {
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(`Desktop translation did not finish. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}.`);
+    }
+    const translatedText = await page.locator('section[aria-live="polite"] .whitespace-pre-wrap').innerText();
+    assert.notEqual(translatedText.trim(), "A short browser upload test.\nSecond paragraph.");
+    process.stdout.write(`desktop: translation result rendered (${translatedText.length} chars).\n`);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Скачать TXT", exact: true }).click(),
+    ]);
+    assert.match(download.suggestedFilename(), /\\.txt$/i);
+    process.stdout.write(`desktop: TXT download verified (${download.suggestedFilename()}).\n`);
   }
 
   if (name === "mobile") {
