@@ -221,5 +221,5 @@ export function encodeRtfBytes(value: string): Uint8Array {
 }
 
 export function extractRtfText(input: string): string {
-  return extractRtfSpans(input).map((span) => span.decoded).join("\n\n").trim();
+  return extractRtfSpans(input).filter((span) => shouldTranslate(span.decoded)).map((span) => span.decoded).join("\n\n").trim();
 }
