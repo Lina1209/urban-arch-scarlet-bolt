@@ -22,3 +22,26 @@ test("recognized text is preferred when OCR succeeds", () => {
 test("embedded text is retained when OCR returns an empty result", () => {
   assert.equal(preferRecognizedText("embedded text", "   "), "embedded text");
 });
+
+
+import { formatSpreadsheetSheets } from "./parse.ts";
+
+test("Excel extraction keeps worksheet names and row boundaries", () => {
+  assert.equal(
+    formatSpreadsheetSheets([
+      { name: "Продажи", rows: [["Месяц", "Сумма"], ["Январь", 120], ["Февраль", 0]] },
+      { name: "Итоги", rows: [["Всего", 120]] },
+    ]),
+    "Лист: Продажи\\nМесяц\\tСумма\\nЯнварь\\t120\\nФевраль\\t0\\n\\nЛист: Итоги\\nВсего\\t120",
+  );
+});
+
+test("Excel extraction ignores empty rows and empty sheets", () => {
+  assert.equal(
+    formatSpreadsheetSheets([
+      { name: "Пустой лист", rows: [[], ["", null]] },
+      { name: "Данные", rows: [[" A ", "B "], ["", " "], ["C", "D"]] },
+    ]),
+    "Лист: Данные\\nA\\tB\\nC\\tD",
+  );
+});
