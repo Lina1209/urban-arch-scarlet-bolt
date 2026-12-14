@@ -61,25 +61,17 @@ jobs:
       - name: Install Chromium for browser smoke tests
         run: npx playwright install --with-deps chromium
 
-      - name: Start production preview
+      - name: Desktop and mobile browser smoke
         run: |
           npm run preview > /tmp/mirror-preview.log 2>&1 &
-          echo $! > /tmp/mirror-preview.pid
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8081/ > /dev/null; then
-              exit 0
+              node scripts/browser-e2e.mjs
+              exit $?
             fi
             sleep 1
           done
           cat /tmp/mirror-preview.log
           exit 1
-
-      - name: Desktop and mobile browser smoke
-        run: node scripts/browser-e2e.mjs
-
-      - name: Stop production preview
-        if: always()
-        run: |
-          if [ -f /tmp/mirror-preview.pid ]; then
-            kill "$(cat /tmp/mirror-preview.pid)" 2>/dev/null || true
-          fi
