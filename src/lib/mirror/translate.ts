@@ -103,6 +103,7 @@ async function myMemory(text: string, source: string, target: string, signal?: A
 }
 
 async function translateChunk(text: string, source: string, target: string, engine: "open" | "google" = "open", signal?: AbortSignal) {
+  if (source === target) return text;
   if (engine === "google") {
     throw new Error("Google Переводчик ещё не подключён. Вёрстка редакции сохраняется — канал подменится, когда появится ключ.");
   }
