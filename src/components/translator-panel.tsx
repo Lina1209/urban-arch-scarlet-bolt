@@ -7,7 +7,7 @@ import { useMirror } from "@/lib/mirror/store";
 import { engines, translateDocument } from "@/lib/mirror/translate";
 import { translateDocxWithMirror } from "@/lib/mirror/docx";
 import { translateXlsxWithMirror } from "@/lib/mirror/xlsx-package";
-import { translateEpubWithMirror, translateFb2WithMirror } from "@/lib/mirror/book-package";
+import { translateEpubWithMirror, translateFb2WithMirror, translateOdtWithMirror } from "@/lib/mirror/book-package";
 
 const ACCEPT =
   ".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.xls,.xlsx,.pdf,.epub,.fb2,.fb2.zip,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
@@ -111,6 +111,14 @@ export function TranslatorPanel() {
         setStructuredExport(result.blob);
         setStructuredExportExtension("docx");
         setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены таблицы, изображения, связи, темы, стили абзацев, колонтитулы и параметры страниц. Внутри абзаца текст переносится в стиль первого фрагмента — смешанное форматирование может измениться.`);
+        return;
+      }
+      if (originalFile && originalName.endsWith(".odt")) {
+        const result = await translateOdtWithMirror(originalFile, srcLang, tgtLang, setProgress);
+        setTranslation(result.text);
+        setStructuredExport(result.blob);
+        setStructuredExportExtension("odt");
+        setNote(`Готов ODT: ${result.blocks} текстовых блоков. Сохранены исходный пакет, таблицы, изображения, стили и настройки документа. Смешанное форматирование отдельных фрагментов может измениться.`);
         return;
       }
       if (originalFile && originalName.endsWith(".xlsx")) {
