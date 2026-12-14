@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { translatePhrases } from "./file-engine.ts";
 import { extractRtfSpans, extractRtfText, rewriteRtf } from "./rtf.ts";
+import { isUniformBackground } from "./file-image.ts";
 import {
   applyCues,
   applyHtml,
@@ -156,5 +157,16 @@ describe("RTF format-preserving translation", () => {
   it("decodes legacy RTF hex bytes using the declared Windows code page", () => {
     const source = "{\\rtf1\\ansi\\ansicpg1251 \\'cf\\'f0\\'e8\\'e2\\'e5\\'f2}";
     assert.equal(extractRtfSpans(source)[0]?.decoded, "Привет");
+  });
+});
+
+describe("JPG/PNG safe background detection", () => {
+  it("allows a uniform page or label background", () => {
+    assert.equal(isUniformBackground([[255, 255, 255], [252, 253, 254], [254, 255, 253], [255, 254, 255]]), true);
+  });
+
+  it("refuses photographic and textured backgrounds", () => {
+    assert.equal(isUniformBackground([[255, 255, 255], [220, 30, 40], [20, 90, 170], [10, 10, 10]]), false);
+    assert.equal(isUniformBackground([[255, 255, 255], [255, 255, 255], [255, 255, 255]]), false);
   });
 });
