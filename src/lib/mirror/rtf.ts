@@ -204,3 +204,22 @@ export async function rewriteRtf(input: string, translate: (items: string[]) => 
   }
   return out;
 }
+
+export function decodeRtfBytes(bytes: Uint8Array): string {
+  const parts: string[] = [];
+  const size = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += size) {
+    parts.push(String.fromCharCode(...bytes.subarray(offset, Math.min(bytes.length, offset + size))));
+  }
+  return parts.join("");
+}
+
+export function encodeRtfBytes(value: string): Uint8Array {
+  const bytes = new Uint8Array(value.length);
+  for (let index = 0; index < value.length; index += 1) bytes[index] = value.charCodeAt(index) & 255;
+  return bytes;
+}
+
+export function extractRtfText(input: string): string {
+  return extractRtfSpans(input).map((span) => span.decoded).join("\\n\\n").trim();
+}
