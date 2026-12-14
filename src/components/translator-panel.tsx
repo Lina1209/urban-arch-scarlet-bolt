@@ -103,7 +103,7 @@ export function TranslatorPanel() {
         const result = await translateDocxWithMirror(sourceFileRef.current, srcLang, tgtLang, setProgress);
         setTranslation(result.text);
         setStructuredDocx(result.blob);
-        setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены исходные таблицы, изображения, связи, темы, стили абзацев и параметры страниц. Проверьте смешанное форматирование внутри абзацев.`);
+        setNote(`Готов DOCX: ${result.paragraphs} абзацев. Сохранены исходные таблицы, изображения, связи, темы, стили абзацев и параметры страниц. Внутри абзаца текст переносится в стиль первого фрагмента; проверьте жирный, курсивный и цветной текст.`);
         return;
       }
       const translated = await translateDocument(text, srcLang, tgtLang, [], [], setProgress, {
@@ -232,7 +232,7 @@ export function TranslatorPanel() {
                 Сохранить
               </button>
               <button type="button" className="btn btn-ghost" onClick={download}>
-                Скачать
+                Скачать {structuredDocx ? "DOCX" : "TXT"}
               </button>
             </div>
           ) : null}
