@@ -113,7 +113,7 @@ function zipPaths(ext: string, path: string): MarkupKind | "html" | "opf" | "ncx
   const name = path.replaceAll("\\", "/").toLowerCase();
   if (ext === "fb2zip") {
     if (name.endsWith(".fb2")) return "fb2";
-    if (/\\.(x?html|htm)$/.test(name)) return "html";
+    if (/\.(x?html|htm)$/.test(name)) return "html";
     return null;
   }
   if (ext === "docx" || ext === "docm") {
