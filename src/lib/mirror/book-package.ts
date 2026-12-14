@@ -13,7 +13,10 @@ const BLOCKS = new Set([
 ]);
 const SKIP = new Set(["script", "style", "svg", "math", "code", "pre"]);
 
-type ZipEntry = {\n  async(type: "string"): Promise<string>;\n  async(type: "uint8array"): Promise<Uint8Array>;\n};
+type ZipEntry = {
+  async(type: "string"): Promise<string>;
+  async(type: "uint8array"): Promise<Uint8Array>;
+};
 type ZipArchive = {
   files: Record<string, { dir?: boolean }>;
   file: {
