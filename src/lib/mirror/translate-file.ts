@@ -254,7 +254,8 @@ export async function translateDocument(
   const dictFor = (phrases: string[]) => translatePhrases(phrases, charLimit, translatePieces, onProgress, signal);
 
   if (ext === "jpg" || ext === "jpeg" || ext === "png") {
-    const image = await translateImageFile(file, source, target, dictFor, onProgress, signal);
+    onStage("ocr");
+    const image = await translateImageFile(file, source, target, dictFor, signal);
     return {
       blob: image.blob,
       filename,
