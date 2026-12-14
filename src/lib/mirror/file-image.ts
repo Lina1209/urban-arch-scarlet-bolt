@@ -169,7 +169,6 @@ export async function translateImageFile(
   source: string,
   target: string,
   translate: (phrases: string[]) => Promise<Map<string, string>>,
-  onProgress: (label: string) => void,
   signal?: AbortSignal,
 ): Promise<{ blob: Blob; preview: string; fragments: number; skipped: number }> {
   if (typeof document === "undefined" || typeof createImageBitmap === "undefined") {
@@ -192,7 +191,6 @@ export async function translateImageFile(
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
   try {
-    onProgress("Распознаём надписи на изображении");
     const boxes = await recognizeImage(canvas, language, signal);
     if (!boxes.length) throw new Error("На изображении не найден текст для перевода.");
     const phrases = boxes.map((box) => box.text);
