@@ -104,6 +104,7 @@ export function TranslatorPanel() {
     setBusy(true);
     try {
       const originalFile = sourceFileRef.current;
+      const originalName = originalFile?.name.toLowerCase() || "";
       const extension = originalFile ? fileExtension(originalFile.name) : null;
       if (originalFile && extension) {
         const controller = new AbortController();
