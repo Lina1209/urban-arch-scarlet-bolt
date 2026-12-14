@@ -1,4 +1,4 @@
-import { shouldTranslate } from "./file-markup";
+import { shouldTranslate } from "./file-markup.ts";
 
 type Box = { text: string; x: number; y: number; width: number; height: number };
 type Rgb = [number, number, number];
