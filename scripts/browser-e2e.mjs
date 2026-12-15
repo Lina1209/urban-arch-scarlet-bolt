@@ -390,6 +390,21 @@ async function inspectViewport(name, viewport) {
     assert.ok((await page.locator("body").innerText()).length > 0, "mobile: reader route rendered an empty page");
     await page.getByRole("button", { name: "Пример" }).click();
     await page.getByText("Лист на столе", { exact: true }).first().waitFor();
+
+    // Exercise a real reader import and confirm the shelf survives a page reload.
+    const readerFileInput = page.locator('input[type="file"]').first();
+    const readerFixtureText =
+      "Mirror reader upload persistence check.\nThis sentence must remain on the shelf after reloading.";
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-persistence.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(readerFixtureText, "utf8"),
+    });
+    await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
+    await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
+    process.stdout.write("mobile: reader file import and local shelf persistence verified.\\n");
+
     const readerDimensions = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
