@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:8081";
 let previewLogs = "";
@@ -184,6 +185,75 @@ async function inspectViewport(name, viewport) {
       assert.notEqual(reverseTranslation.trim(), reverseSource);
       reverseFallbackStatus = "translated";
       process.stdout.write(`desktop: Russian-to-English fallback result rendered (${reverseTranslation.length} chars).\n`);
+
+    const imageDataUrl = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 180;
+      canvas.height = 120;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Could not create PDF fixture image");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#dce8df";
+      context.fillRect(12, 12, 156, 96);
+      context.fillStyle = "#274b3a";
+      context.font = "bold 20px Arial";
+      context.fillText("MIRROR", 28, 66);
+      return canvas.toDataURL("image/png");
+    });
+    const sourcePdf = await PDFDocument.create();
+    const pdfFont = await sourcePdf.embedFont(StandardFonts.Helvetica);
+    const embeddedImage = await sourcePdf.embedPng(Buffer.from(imageDataUrl.split(",")[1], "base64"));
+    const pdfLines = [
+      "Hello from the first PDF page. This sentence is long enough to avoid OCR.",
+      "Hello from the second PDF page. This sentence is long enough to avoid OCR.",
+    ];
+    for (const line of pdfLines) {
+      const pdfPage = sourcePdf.addPage([612, 792]);
+      pdfPage.drawText(line, { x: 72, y: 690, size: 17, font: pdfFont });
+      pdfPage.drawImage(embeddedImage, { x: 450, y: 640, width: 90, height: 60 });
+    }
+    const sourcePdfBytes = Buffer.from(await sourcePdf.save());
+    await fileInput.setInputFiles({
+      name: "mirror-two-page.pdf",
+      mimeType: "application/pdf",
+      buffer: sourcePdfBytes,
+    });
+    await page.getByText("Файл: mirror-two-page", { exact: true }).waitFor({ timeout: 20_000 });
+    await page.locator("label.field").filter({ hasText: "С языка" }).locator("select").selectOption("en");
+    await page.locator("label.field").filter({ hasText: "На язык" }).locator("select").selectOption("ru");
+    await page.getByRole("button", { name: "Перевести", exact: true }).click();
+    process.stdout.write("desktop: two-page PDF translation requested.\n");
+    try {
+      await page.waitForFunction(() => {
+        const element = document.querySelector('section[aria-live="polite"] .whitespace-pre-wrap');
+        const value = element?.textContent?.trim() || "";
+        return value.includes("Hello from the first PDF page") === false &&
+          value.includes("Hello from the second PDF page") === false &&
+          value !== "" &&
+          value !== "После перевода здесь будет весь текст.";
+      }, null, { timeout: 90_000 });
+    } catch {
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(`Two-page PDF translation did not finish. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}.`);
+    }
+    const pdfTranslation = await page.locator('section[aria-live="polite"] .whitespace-pre-wrap').innerText();
+    assert.ok(pdfTranslation.length > 20, "PDF translation preview is empty");
+    const [pdfDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Скачать PDF", exact: true }).click(),
+    ]);
+    assert.match(pdfDownload.suggestedFilename(), /\.pdf$/i);
+    const downloadedPdfPath = await pdfDownload.path();
+    assert.ok(downloadedPdfPath, "PDF download did not produce a file");
+    const outputPdfBytes = readFileSync(downloadedPdfPath);
+    const outputPdf = await PDFDocument.load(outputPdfBytes);
+    assert.equal(outputPdf.getPageCount(), 2, "PDF export changed the original page count");
+    const firstPageSize = outputPdf.getPage(0).getSize();
+    assert.equal(Math.round(firstPageSize.width), 612);
+    assert.equal(Math.round(firstPageSize.height), 792);
+    assert.ok(outputPdfBytes.byteLength > 1000, "PDF export is unexpectedly small");
+    process.stdout.write(`desktop: two-page PDF export verified (${pdfDownload.suggestedFilename()}, ${outputPdf.getPageCount()} pages).\n`);
     } catch (error) {
       const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
       if (alerts.some((message) => /Открытый канал перевода сейчас не отвечает|MyMemory ограничил частоту запросов|MyMemory исчерпал бесплатную квоту/i.test(message))) {
