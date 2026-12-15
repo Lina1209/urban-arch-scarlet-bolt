@@ -493,6 +493,19 @@ async function inspectViewport(name, viewport) {
     await page.getByText(docxText, { exact: false }).waitFor({ timeout: 30_000 });
     process.stdout.write("mobile: DOCX reader import verified.\\n");
 
+    const pptxZip = new JSZip();
+    pptxZip.file("ppt/presentation.xml", '<?xml version="1.0"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>');
+    const pptxText = "Mirror PowerPoint reader slide 904";
+    pptxZip.file("ppt/slides/slide1.xml", `<?xml version="1.0"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>${pptxText}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`);
+    const pptxBytes = await pptxZip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.pptx",
+      mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      buffer: pptxBytes,
+    });
+    await page.getByText(pptxText, { exact: false }).waitFor({ timeout: 20_000 });
+    process.stdout.write("mobile: PPTX slide text extraction verified.\\n");
+
     // Exercise additional document formats supported by the reader parser.
     const rtfText = "Mirror RTF reader fixture — текст форматированного документа.";
     const slash = String.fromCharCode(92);
