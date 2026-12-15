@@ -142,7 +142,7 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
             <input
               ref={fileRef}
               type="file"
-              accept=".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.pdf,.epub,.fb2,.fb2.zip,.zip,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
+              accept=".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.ods,.odp,.pdf,.epub,.fb2,.fb2.zip,.zip,.xls,.xlsx,.csv,.tsv,.json,.srt,.vtt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.heic,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
               multiple
               style={{ display: "none" }}
               onChange={(event) => {
@@ -153,7 +153,7 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
             />
           </label>
         </div>
-        <p className="mt-2 text-sm text-muted">TXT, RTF, HTML, Word, Excel, CSV, ODT, PDF, EPUB, FB2, FB2.ZIP и фото страницы. Книга сразу ложится на полку и остаётся в этом браузере.</p>
+        <p className="mt-2 text-sm text-muted">TXT/MD, RTF, HTML, Word, Excel/CSV, ODT/ODS/ODP, PDF, EPUB, FB2/ZIP, JSON/SRT/VTT и изображения. Исходный файл сохраняется отдельно в этом браузере; «На устройство» скачивает оригинал без преобразования.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
