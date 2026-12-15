@@ -8,7 +8,7 @@ import { engines, translateDocument, translatePiece } from "@/lib/mirror/transla
 import { fileExtension, translateDocument as translateFileDocument } from "@/lib/mirror/translate-file";
 
 const ACCEPT =
-  ".txt,.md,.rtf,.html,.htm,.docx,.docm,.pptx,.pptm,.odt,.ods,.odp,.xlsx,.xlsm,.pdf,.epub,.fb2,.fb2.zip,.zip,.csv,.tsv,.json,.srt,.vtt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
+  ".txt,.md,.rtf,.html,.htm,.docx,.docm,.pptx,.pptm,.odt,.ods,.odp,.xlsx,.xlsm,.pdf,.epub,.fb2,.fb2.zip,.zip,.csv,.tsv,.json,.srt,.vtt,.png,.jpg,.jpeg,application/pdf,application/epub+zip,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
 
 export function TranslatorPanel() {
   const addBook = useMirror((state) => state.addBook);
@@ -203,7 +203,7 @@ export function TranslatorPanel() {
             }}
           />
           <span className="font-semibold">Загрузить файл</span>
-          <span className="mt-1 text-sm text-muted">PDF со сканами, Word DOCX/DOCM, PowerPoint PPTX/PPTM, Excel XLSX/XLSM, ODT/ODS/ODP, EPUB, FB2/ZIP, HTML, TXT/MD, CSV/TSV, JSON, SRT/VTT; RTF сохраняет разметку; JPG/PNG сохраняют формат; фото других форматов — текстовый режим</span>
+          <span className="mt-1 text-sm text-muted">PDF со сканами, Word DOCX/DOCM, PowerPoint PPTX/PPTM, Excel XLSX/XLSM, ODT/ODS/ODP, EPUB, FB2/ZIP, HTML, TXT/MD, CSV/TSV, JSON, SRT/VTT; RTF сохраняет разметку; JPG/PNG сохраняют формат</span>
           <span className="mt-2 text-xs text-muted">Файл целиком не загружается на переводчик: текстовые фрагменты для EN→RU отправляются в собственный Argos; RU→EN и резервные направления используют MyMemory.</span>
         </label>
         {fileName ? <p className="mt-3 text-sm">Файл: {fileName}</p> : null}

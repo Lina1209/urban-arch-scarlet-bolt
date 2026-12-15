@@ -402,9 +402,26 @@ async function inspectViewport(name, viewport) {
       buffer: Buffer.from(readerFixtureText, "utf8"),
     });
     await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
+    const [originalReaderDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "На устройство", exact: true }).click(),
+    ]);
+    assert.equal(originalReaderDownload.suggestedFilename(), "mirror-reader-persistence.txt");
+    const originalReaderPath = await originalReaderDownload.path();
+    assert.ok(originalReaderPath, "Reader original-file download did not produce a file");
+    assert.deepEqual(readFileSync(originalReaderPath), Buffer.from(readerFixtureText, "utf8"), "Reader must download the original uploaded bytes, not reconstructed TXT");
+    process.stdout.write("mobile: reader downloads the byte-identical original file.\\n");
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
     await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
-    process.stdout.write("mobile: reader file import and local shelf persistence verified.\\n");
+    const [persistedOriginalDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "На устройство", exact: true }).click(),
+    ]);
+    assert.equal(persistedOriginalDownload.suggestedFilename(), "mirror-reader-persistence.txt");
+    const persistedOriginalPath = await persistedOriginalDownload.path();
+    assert.ok(persistedOriginalPath, "Persisted original-file download did not produce a file");
+    assert.deepEqual(readFileSync(persistedOriginalPath), Buffer.from(readerFixtureText, "utf8"), "Original bytes must survive a full page reload");
+    process.stdout.write("mobile: original file bytes survive reload and download unchanged.\\n");
 
     // Import real structured ebook fixtures in the reader, not only plain text.
     const fb2Text = "Mirror FB2 reader fixture — сохранённый текст книги.";
@@ -443,7 +460,15 @@ async function inspectViewport(name, viewport) {
       buffer: epubBytes,
     });
     await page.getByText(epubText, { exact: false }).waitFor({ timeout: 30_000 });
-    process.stdout.write("mobile: EPUB archive import verified.\\n");
+    const [epubOriginalDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "На устройство", exact: true }).click(),
+    ]);
+    assert.equal(epubOriginalDownload.suggestedFilename(), "mirror-reader-fixture.epub");
+    const epubOriginalPath = await epubOriginalDownload.path();
+    assert.ok(epubOriginalPath, "EPUB original download did not produce a file");
+    assert.deepEqual(readFileSync(epubOriginalPath), epubBytes, "EPUB reader download must preserve the complete original archive");
+    process.stdout.write("mobile: EPUB archive is downloaded byte-for-byte unchanged.\\n");
 
     const docxZip = new JSZip();
     docxZip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -467,6 +492,19 @@ async function inspectViewport(name, viewport) {
     });
     await page.getByText(docxText, { exact: false }).waitFor({ timeout: 30_000 });
     process.stdout.write("mobile: DOCX reader import verified.\\n");
+
+    const pptxZip = new JSZip();
+    pptxZip.file("ppt/presentation.xml", '<?xml version="1.0"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>');
+    const pptxText = "Mirror PowerPoint reader slide 904";
+    pptxZip.file("ppt/slides/slide1.xml", `<?xml version="1.0"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>${pptxText}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`);
+    const pptxBytes = await pptxZip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.pptx",
+      mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      buffer: pptxBytes,
+    });
+    await page.getByText(pptxText, { exact: false }).waitFor({ timeout: 20_000 });
+    process.stdout.write("mobile: PPTX slide text extraction verified.\\n");
 
     // Exercise additional document formats supported by the reader parser.
     const rtfText = "Mirror RTF reader fixture — текст форматированного документа.";

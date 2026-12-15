@@ -226,6 +226,40 @@ function readFb2(xml: string) {
   return { text: parts.join("\n\n"), title, physicalPages: null };
 }
 
+async function readPresentation(buf: ArrayBuffer, name: string): Promise<Extracted> {
+  await loadScript(JSZIP);
+  const JSZip = (window as unknown as { JSZip: { loadAsync: (data: ArrayBuffer) => Promise<{ files: Record<string, { dir?: boolean; async: (type: "string") => Promise<string> }> }> } }).JSZip;
+  const zip = await JSZip.loadAsync(buf);
+  const slidePaths = Object.keys(zip.files)
+    .filter((path) => {
+      const base = path.split("/").pop() || "";
+      return path.startsWith("ppt/slides/") && base.startsWith("slide") && base.endsWith(".xml") && /^\d+$/i.test(base.slice(5, -4)) && !zip.files[path].dir;
+    })
+    .sort((left, right) => {
+      const a = Number((left.split("/").pop() || "").slice(5, -4));
+      const b = Number((right.split("/").pop() || "").slice(5, -4));
+      return a - b;
+    });
+  if (!slidePaths.length) throw new Error("В презентации PowerPoint не найдены слайды.");
+  const parts: string[] = [];
+  for (const path of slidePaths) {
+    const text = htmlToText(await zip.files[path].async("string"));
+    if (text) parts.push(text);
+  }
+  const notePaths = Object.keys(zip.files)
+    .filter((path) => {
+      const base = path.split("/").pop() || "";
+      return path.startsWith("ppt/notesSlides/") && base.startsWith("notesSlide") && base.endsWith(".xml") && /^\d+$/i.test(base.slice(10, -4)) && !zip.files[path].dir;
+    })
+    .sort();
+  for (const path of notePaths) {
+    const text = htmlToText(await zip.files[path].async("string"));
+    if (text) parts.push(text);
+  }
+  if (!parts.length) throw new Error("В презентации PowerPoint не найден текст.");
+  return { text: parts.join("\n\n"), title: name.replace(/\.[^.]+$/, "") || "Презентация", physicalPages: slidePaths.length };
+}
+
 async function readPdf(buf: ArrayBuffer, onProgress: (label: string) => void, forceOcr = false) {
   const pdfjsLib = await loadPdfjs();
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise as unknown as PdfDocument;
@@ -388,13 +422,15 @@ export async function extractFile(
   const isRtf = head.startsWith("{\\rtf");
   const isHtml = /^<!doctype html|^<html[\s>]|^<\?xml[^>]*html/i.test(head) || /<html[\s>]/i.test(head.slice(0, 200));
   const isFb2 = /<FictionBook[\s>]/i.test(head) || lower.endsWith(".fb2");
-  const isDocx = lower.endsWith(".docx") || file.type.includes("wordprocessingml");
+  const isDocx = lower.endsWith(".docx") || lower.endsWith(".docm") || file.type.includes("wordprocessingml");
   const isOdt = lower.endsWith(".odt") || file.type.includes("opendocument.text");
   const isEpub = lower.endsWith(".epub") || file.type.includes("epub");
+  const isPresentation = ["pptx", "pptm"].includes(ext) || file.type.includes("presentationml");
   const isZipBook = isZip && (lower.endsWith(".zip") || lower.endsWith(".fb2.zip") || isEpub || isOdt || isDocx);
 
-  if (["xlsx", "xls"].includes(ext) || file.type.includes("spreadsheet") || file.type.includes("excel")) return readSpreadsheet(buf, name);
+  if (["xlsx", "xls", "xlsm"].includes(ext) || file.type.includes("spreadsheet") || file.type.includes("excel")) return readSpreadsheet(buf, name);
   if (isPdf || ext === "pdf" || file.type === "application/pdf") return readPdf(buf, onProgress, Boolean(options?.forceOcr));
+  if (isPresentation) return readPresentation(buf, name);
   if (isRtf || ext === "rtf") {
     const text = extractRtfText(decodeRtfBytes(bytes));
     if (!text) throw new Error("В RTF не осталось текста.");

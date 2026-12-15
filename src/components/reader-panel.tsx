@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { paginate, SAMPLE_TEXT, type ReaderAlign, type ReaderFont, type ReaderTheme } from "@/lib/mirror/model";
 import { extractFile } from "@/lib/mirror/parse";
+import { getOriginalFile, removeOriginalFile, saveOriginalFile } from "@/lib/mirror/original-files";
 import { useMirror } from "@/lib/mirror/store";
 import { translateDocument } from "@/lib/mirror/translate";
 
@@ -72,15 +73,22 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
     window.speechSynthesis.speak(utterance);
   }
 
-  function download() {
+  async function download() {
     if (!book) return;
-    const blob = new Blob([book.text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${book.title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "книга"}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      const original = await getOriginalFile(book.id);
+      const blob = original ?? new Blob([book.text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = original?.name ?? `${book.title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "книга"}.txt`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (!original) setError("Для этой записи исходный файл не сохранён. Скачан текст TXT.");
+      else setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось получить исходный файл.");
+    }
   }
 
   async function loadFiles(files: File[]) {
@@ -94,6 +102,11 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
         const title = extracted.title || file.name.replace(/\.[^.]+$/, "");
         if (!extracted.text.trim()) throw new Error("В файле не нашлось текста.");
         last = data.addBook({ title, text: extracted.text, origin: file.name });
+        try {
+          await saveOriginalFile(last, file);
+        } catch (reason) {
+          setError(reason instanceof Error ? `Книга открыта, но исходный файл не удалось сохранить: ${reason.message}` : "Книга открыта, но исходный файл не удалось сохранить.");
+        }
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Файл не открылся.");
       }
@@ -129,7 +142,7 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
             <input
               ref={fileRef}
               type="file"
-              accept=".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.pdf,.epub,.fb2,.fb2.zip,.zip,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
+              accept=".txt,.md,.rtf,.html,.htm,.doc,.docx,.docm,.pptx,.pptm,.odt,.ods,.odp,.xlsm,.pdf,.epub,.fb2,.fb2.zip,.zip,.xls,.xlsx,.csv,.tsv,.json,.srt,.vtt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.heic,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
               multiple
               style={{ display: "none" }}
               onChange={(event) => {
@@ -140,7 +153,7 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
             />
           </label>
         </div>
-        <p className="mt-2 text-sm text-muted">TXT, RTF, HTML, Word, Excel, CSV, ODT, PDF, EPUB, FB2, FB2.ZIP и фото страницы. Книга сразу ложится на полку и остаётся в этом браузере.</p>
+        <p className="mt-2 text-sm text-muted">TXT/MD, RTF, HTML, Word, Excel/CSV, ODT/ODS/ODP, PDF, EPUB, FB2/ZIP, JSON/SRT/VTT и изображения. Исходный файл сохраняется отдельно в этом браузере; «На устройство» скачивает оригинал без преобразования.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
@@ -195,7 +208,10 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
                 <button type="button" className="btn btn-ghost" onClick={speak}>
                   {speaking ? "Стоп" : "Вслух"}
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => data.removeBook(book.id)}>
+                <button type="button" className="btn btn-ghost" onClick={() => {
+                  void removeOriginalFile(book.id).catch(() => undefined);
+                  data.removeBook(book.id);
+                }}>
                   Убрать
                 </button>
               </div>
