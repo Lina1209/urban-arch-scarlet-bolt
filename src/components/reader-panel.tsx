@@ -208,7 +208,7 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
                 <button type="button" className="btn btn-ghost" onClick={download}>
                   На устройство
                 </button>
-                {/\\.pdf$/i.test(book.origin) ? (
+                {/\.pdf$/i.test(book.origin) ? (
                   <button type="button" className="btn btn-ghost" onClick={() => setShowOriginalPdf(true)}>Оригинал PDF</button>
                 ) : null}
                 <button type="button" className="btn btn-ghost" onClick={() => data.toggleBookmark(book.id, page)}>
