@@ -583,10 +583,10 @@ async function inspectViewport(name, viewport) {
       page.waitForEvent("download"),
       originalPdfViewer.getByRole("button", { name: "Текст TXT", exact: true }).click(),
     ]);
-    assert.match(readerPdfTextDownload.suggestedFilename(), /\\.txt$/i);
+    assert.match(readerPdfTextDownload.suggestedFilename(), /\.txt$/i);
     await originalPdfViewer.getByRole("button", { name: "К тексту", exact: true }).click();
     await page.getByText(readerPdfText, { exact: false }).waitFor({ timeout: 15_000 });
-    process.stdout.write("mobile: original PDF viewer renders, searches, rotates, zooms and exports text.\\n");
+    process.stdout.write("mobile: original PDF viewer renders, searches, rotates, zooms and exports text.\n");
 
     // Verify Excel workbook import through the reader's spreadsheet parser.
     const readerWorkbook = new JSZip();
