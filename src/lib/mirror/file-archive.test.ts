@@ -277,9 +277,9 @@ describe("format-preserving archive translation", () => {
       const result = await translateDocument(file, "en", "ru", 4000, translate, () => {}, signal());
       const archive = await openZip(result.blob);
       const translatedXml = await archive.file(item.textPath)!.async("string");
-      assert.equal(result.filename, item.name.replace(/\\.(docm|xlsm|pptm)$/i, ".ru.$1"));
+      assert.equal(result.filename, item.name.replace(/\.(docm|xlsm|pptm)$/i, ".ru.$1"));
       assert.equal(result.blob.type, item.mime);
-      assert.match(translatedXml, /\\[RU\\]/);
+      assert.match(translatedXml, /\[RU\]/);
       assert.deepEqual(new Uint8Array(await archive.file(item.name.startsWith("macro.xlsm") ? "xl/vbaProject.bin" : item.name.startsWith("macro.docm") ? "word/vbaProject.bin" : "ppt/vbaProject.bin")!.async("uint8array")), vba);
     }
   });
