@@ -104,3 +104,22 @@ describe("translation recovery pipeline", () => {
     );
     assert.equal(result.get(source), source.toUpperCase());
   });
+  it("does not publish a completed translation when cancellation happens during a provider request", async () => {
+    const controller = new AbortController();
+    const progress: Array<[number, number]> = [];
+    let finishProvider!: (value: string[]) => void;
+    const pending = translatePhrases(
+      ["in-flight phrase"],
+      100,
+      () => new Promise<string[]>((resolve) => { finishProvider = resolve; }),
+      (done, total) => progress.push([done, total]),
+      controller.signal,
+    );
+
+    await new Promise((resolve) => setImmediate(resolve));
+    controller.abort();
+    finishProvider(["translated phrase"]);
+
+    await assert.rejects(pending, { name: "AbortError" });
+    assert.deepEqual(progress, [[0, 1]]);
+  });
