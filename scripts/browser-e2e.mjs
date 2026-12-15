@@ -517,6 +517,43 @@ async function inspectViewport(name, viewport) {
     await page.getByText(odtText, { exact: false }).waitFor({ timeout: 20_000 });
     process.stdout.write("mobile: ODT reader import verified.\\n");
 
+    // Verify that a text-based PDF opens inside the reader and its text is searchable.
+    const readerPdf = await PDFDocument.create();
+    const readerPdfFont = await readerPdf.embedFont(StandardFonts.Helvetica);
+    const readerPdfPage = readerPdf.addPage([612, 792]);
+    const readerPdfText = "Mirror PDF reader fixture text extracted.";
+    readerPdfPage.drawText(readerPdfText, { x: 60, y: 700, size: 18, font: readerPdfFont });
+    const readerPdfBytes = Buffer.from(await readerPdf.save());
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.pdf",
+      mimeType: "application/pdf",
+      buffer: readerPdfBytes,
+    });
+    await page.getByText(readerPdfText, { exact: false }).waitFor({ timeout: 45_000 });
+    process.stdout.write("mobile: PDF text extraction and reader import verified.\\n");
+
+    // Verify OCR of an image uploaded directly to the reader.
+    const readerImageDataUrl = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1600;
+      canvas.height = 360;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Could not create reader image fixture");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#111111";
+      context.font = "bold 112px Arial";
+      context.fillText("MIRROR BOOK", 90, 230);
+      return canvas.toDataURL("image/png");
+    });
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-image.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(readerImageDataUrl.split(",")[1], "base64"),
+    });
+    await page.getByText(/MIRROR/i).first().waitFor({ timeout: 120_000 });
+    process.stdout.write("mobile: image OCR and reader import verified.\\n");
+
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
     await page.getByText(odtText, { exact: false }).waitFor({ timeout: 15_000 });
     process.stdout.write("mobile: structured ebook import shelf persistence verified.\\n");
