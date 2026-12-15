@@ -1,4 +1,5 @@
 import { decodeRtfBytes, extractRtfText } from "./rtf.ts";
+import { loadPdfjs } from "./file-pdf.ts";
 
 export type Extracted = { text: string; title: string; physicalPages: number | null };
 
@@ -53,8 +54,6 @@ export function distributeTranslatedSegments(originalSegments: string[], transla
 
 
 
-const PDF = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
-const PDF_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 const MAMMOTH = "https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js";
 const JSZIP = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
 const TESS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
@@ -228,15 +227,8 @@ function readFb2(xml: string) {
 }
 
 async function readPdf(buf: ArrayBuffer, onProgress: (label: string) => void, forceOcr = false) {
-  await loadScript(PDF);
-  const pdfjsLib = (window as unknown as {
-    pdfjsLib: {
-      GlobalWorkerOptions: { workerSrc: string };
-      getDocument: (src: { data: Uint8Array }) => { promise: Promise<PdfDocument> };
-    };
-  }).pdfjsLib;
-  pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  const pdfjsLib = await loadPdfjs();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise as unknown as PdfDocument;
   const parts: string[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     onProgress(`Читаем PDF, страница ${i} из ${pdf.numPages}`);
