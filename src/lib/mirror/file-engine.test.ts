@@ -21,6 +21,27 @@ describe("translation recovery pipeline", () => {
     assert.ok(calls.some((items) => items.length === 1));
   });
 
+
+  it("does not split or retry a provider rate-limit response", async () => {
+    let attempts = 0;
+    const rateLimit = new Error("provider rate limit");
+    rateLimit.name = "RateLimitError";
+    await assert.rejects(
+      translatePhrases(
+        ["first", "second", "third"],
+        100,
+        async () => {
+          attempts += 1;
+          throw rateLimit;
+        },
+        () => {},
+        new AbortController().signal,
+      ),
+      { name: "RateLimitError" },
+    );
+    assert.equal(attempts, 1);
+  });
+
   it("retries a transient single-fragment failure", async () => {
     let attempts = 0;
     const result = await translatePhrases(
