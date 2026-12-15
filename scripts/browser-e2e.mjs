@@ -405,6 +405,17 @@ async function inspectViewport(name, viewport) {
     await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
     process.stdout.write("mobile: reader file import and local shelf persistence verified.\\n");
 
+    // Verify that reader preferences and bookmarks survive a full reload too.
+    await page.getByRole("button", { name: "Закладка", exact: true }).click();
+    await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Камень", exact: true }).click();
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
+    await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor({ timeout: 15_000 });
+    const graphiteTheme = page.getByRole("button", { name: "Камень", exact: true });
+    assert.match(await graphiteTheme.getAttribute("class") || "", /btn-primary/, "Reader theme preference did not survive reload");
+    process.stdout.write("mobile: reader bookmark and theme preference persistence verified.\\n");
+
     const readerDimensions = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
