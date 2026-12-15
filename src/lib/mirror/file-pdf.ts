@@ -57,7 +57,7 @@ function prefixAsset(url: string): string {
 
 let workerReady: Promise<typeof import("pdfjs-dist")> | null = null;
 
-function loadPdfjs(): Promise<typeof import("pdfjs-dist")> {
+export function loadPdfjs(): Promise<typeof import("pdfjs-dist")> {
   workerReady ??= (async () => {
     const [pdfjs, worker] = await Promise.all([
       import("pdfjs-dist"),
