@@ -569,6 +569,24 @@ async function inspectViewport(name, viewport) {
     });
     await page.getByText(readerPdfText, { exact: false }).waitFor({ timeout: 45_000 });
     process.stdout.write("mobile: PDF text extraction and reader import verified.\\n");
+    await page.getByRole("button", { name: "Оригинал PDF", exact: true }).click();
+    const originalPdfViewer = page.getByRole("region", { name: "Просмотр оригинального PDF" });
+    await originalPdfViewer.waitFor({ state: "visible", timeout: 15_000 });
+    await originalPdfViewer.getByText("1 / 1", { exact: true }).waitFor({ timeout: 15_000 });
+    await originalPdfViewer.getByRole("textbox", { name: "Поиск по PDF" }).fill("fixture");
+    await originalPdfViewer.getByRole("button", { name: "Найти", exact: true }).click();
+    await originalPdfViewer.getByText("Найдено страниц: 1", { exact: true }).waitFor({ timeout: 15_000 });
+    await originalPdfViewer.getByRole("button", { name: "Поворот", exact: true }).click();
+    await originalPdfViewer.getByRole("button", { name: "А+", exact: true }).click();
+    assert.equal(await originalPdfViewer.locator("canvas").count(), 1, "PDF viewer should render the original page on mobile");
+    const [readerPdfTextDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      originalPdfViewer.getByRole("button", { name: "Текст TXT", exact: true }).click(),
+    ]);
+    assert.match(readerPdfTextDownload.suggestedFilename(), /\\.txt$/i);
+    await originalPdfViewer.getByRole("button", { name: "К тексту", exact: true }).click();
+    await page.getByText(readerPdfText, { exact: false }).waitFor({ timeout: 15_000 });
+    process.stdout.write("mobile: original PDF viewer renders, searches, rotates, zooms and exports text.\\n");
 
     // Verify Excel workbook import through the reader's spreadsheet parser.
     const readerWorkbook = new JSZip();
