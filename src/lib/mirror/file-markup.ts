@@ -5,7 +5,7 @@ const SPECS: Record<MarkupKind, { blocks: string[]; texts: string[] | null }> = 
   pptx: { blocks: ["a:p"], texts: ["a:t"] },
   cell: { blocks: ["si", "is"], texts: ["t"] },
   odf: { blocks: ["text:p", "text:h"], texts: null },
-  fb2: { blocks: ["p", "v", "text-author", "subtitle"], texts: null },
+  fb2: { blocks: ["p", "v", "text-author", "subtitle", "book-title"], texts: null },
 };
 
 export function shouldTranslate(text: string): boolean {
