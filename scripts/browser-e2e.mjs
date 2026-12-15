@@ -518,7 +518,7 @@ async function inspectViewport(name, viewport) {
     process.stdout.write("mobile: ODT reader import verified.\\n");
 
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
-    await page.getByText(docxText, { exact: false }).waitFor({ timeout: 15_000 });
+    await page.getByText(odtText, { exact: false }).waitFor({ timeout: 15_000 });
     process.stdout.write("mobile: structured ebook import shelf persistence verified.\\n");
 
     // Verify that reader preferences and bookmarks survive a full reload too.
@@ -526,7 +526,7 @@ async function inspectViewport(name, viewport) {
     await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor();
     await page.getByRole("button", { name: "Камень", exact: true }).click();
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
-    await page.getByText(docxText, { exact: false }).waitFor({ timeout: 15_000 });
+    await page.getByText(odtText, { exact: false }).waitFor({ timeout: 15_000 });
     await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor({ timeout: 15_000 });
     const graphiteTheme = page.getByRole("button", { name: "Камень", exact: true });
     assert.match(await graphiteTheme.getAttribute("class") || "", /btn-primary/, "Reader theme preference did not survive reload");
