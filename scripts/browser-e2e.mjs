@@ -413,7 +413,15 @@ async function inspectViewport(name, viewport) {
     process.stdout.write("mobile: reader downloads the byte-identical original file.\\n");
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
     await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
-    process.stdout.write("mobile: reader file import and local shelf persistence verified.\\n");
+    const [persistedOriginalDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "На устройство", exact: true }).click(),
+    ]);
+    assert.equal(persistedOriginalDownload.suggestedFilename(), "mirror-reader-persistence.txt");
+    const persistedOriginalPath = await persistedOriginalDownload.path();
+    assert.ok(persistedOriginalPath, "Persisted original-file download did not produce a file");
+    assert.deepEqual(readFileSync(persistedOriginalPath), Buffer.from(readerFixtureText, "utf8"), "Original bytes must survive a full page reload");
+    process.stdout.write("mobile: original file bytes survive reload and download unchanged.\\n");
 
     // Import real structured ebook fixtures in the reader, not only plain text.
     const fb2Text = "Mirror FB2 reader fixture — сохранённый текст книги.";
