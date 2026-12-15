@@ -90,6 +90,9 @@ async function myMemory(text: string, source: string, target: string, signal?: A
     if (error instanceof Error && error.name === "AbortError") throw error;
     throw new Error("Не удалось связаться с открытым каналом перевода. Проверьте сеть и повторите.");
   }
+  if (response.status === 429) {
+    throw new Error("MyMemory ограничил частоту запросов (HTTP 429). Попробуйте позже.");
+  }
   if (!response.ok) throw new Error("Открытый канал перевода сейчас не отвечает. Попробуйте ещё раз.");
   const data = (await response.json()) as {
     responseData?: { translatedText?: string };
@@ -97,8 +100,11 @@ async function myMemory(text: string, source: string, target: string, signal?: A
     quotaFinished?: boolean;
   };
   const translated = String(data.responseData?.translatedText ?? "");
-  if (!translated || /MYMEMORY WARNING/i.test(translated) || data.quotaFinished || data.responseStatus === 429) {
-    throw new Error("Открытый канал на сегодня исчерпан или фрагмент слишком велик. Полный перевод можно оставить владельцу.");
+  if (data.responseStatus === 429 || data.quotaFinished) {
+    throw new Error("MyMemory ограничил частоту запросов или исчерпал бесплатную квоту. Попробуйте позже.");
+  }
+  if (!translated || /MYMEMORY WARNING/i.test(translated)) {
+    throw new Error("MyMemory не смог обработать этот фрагмент. Попробуйте позже или уменьшите размер фрагмента.");
   }
   return translated;
 }
