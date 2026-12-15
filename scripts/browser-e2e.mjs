@@ -402,6 +402,15 @@ async function inspectViewport(name, viewport) {
       buffer: Buffer.from(readerFixtureText, "utf8"),
     });
     await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
+    const [originalReaderDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "На устройство", exact: true }).click(),
+    ]);
+    assert.equal(originalReaderDownload.suggestedFilename(), "mirror-reader-persistence.txt");
+    const originalReaderPath = await originalReaderDownload.path();
+    assert.ok(originalReaderPath, "Reader original-file download did not produce a file");
+    assert.deepEqual(readFileSync(originalReaderPath), Buffer.from(readerFixtureText, "utf8"), "Reader must download the original uploaded bytes, not reconstructed TXT");
+    process.stdout.write("mobile: reader downloads the byte-identical original file.\\n");
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
     await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
     process.stdout.write("mobile: reader file import and local shelf persistence verified.\\n");
