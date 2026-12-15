@@ -127,7 +127,7 @@ describe("format-preserving archive translation", () => {
       "ppt/presentation.xml": "<p:presentation><p:sldIdLst/></p:presentation>",
       "ppt/slides/slide1.xml": "<p:sld><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Quarterly results</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>",
       "ppt/notesSlides/notesSlide1.xml": "<p:notes><a:p><a:r><a:t>Speaker notes</a:t></a:r></a:p></p:notes>",
-      "ppt/charts/chart1.xml": "<c:chartSpace><c:title><a:t>Sales chart</a:t></c:title></c:chartSpace>",
+      "ppt/charts/chart1.xml": "<c:chartSpace><c:title><c:tx><c:rich><a:p><a:r><a:t>Sales chart</a:t></a:r></a:p></c:rich></c:tx></c:title></c:chartSpace>",
       "ppt/media/chart.png": chart,
       "ppt/slideLayouts/slideLayout1.xml": "<p:sldLayout type=\"title\"/>",
     });
