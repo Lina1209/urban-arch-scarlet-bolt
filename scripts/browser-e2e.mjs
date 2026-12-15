@@ -551,11 +551,11 @@ async function inspectViewport(name, viewport) {
       mimeType: "image/png",
       buffer: Buffer.from(readerImageDataUrl.split(",")[1], "base64"),
     });
-    await page.getByText(/OCR\\s*482/i).waitFor({ timeout: 120_000 });
+    await page.getByText(/OCR\s*482/i).waitFor({ timeout: 120_000 });
     process.stdout.write("mobile: image OCR and reader import verified.\\n");
 
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
-    await page.getByText(/OCR\\s*482/i).waitFor({ timeout: 15_000 });
+    await page.getByText(/OCR\s*482/i).waitFor({ timeout: 15_000 });
     process.stdout.write("mobile: PDF/image reader shelf persistence verified.\\n");
 
     // Verify that reader preferences and bookmarks survive a full reload too.
@@ -563,7 +563,7 @@ async function inspectViewport(name, viewport) {
     await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor();
     await page.getByRole("button", { name: "Камень", exact: true }).click();
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
-    await page.getByText(/OCR\\s*482/i).waitFor({ timeout: 15_000 });
+    await page.getByText(/OCR\s*482/i).waitFor({ timeout: 15_000 });
     await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor({ timeout: 15_000 });
     const graphiteTheme = page.getByRole("button", { name: "Камень", exact: true });
     assert.match(await graphiteTheme.getAttribute("class") || "", /btn-primary/, "Reader theme preference did not survive reload");
