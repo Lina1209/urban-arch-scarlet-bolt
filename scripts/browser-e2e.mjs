@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import JSZip from "jszip";
 
 const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:8081";
 let previewLogs = "";
@@ -405,12 +406,78 @@ async function inspectViewport(name, viewport) {
     await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
     process.stdout.write("mobile: reader file import and local shelf persistence verified.\\n");
 
+    // Import real structured ebook fixtures in the reader, not only plain text.
+    const fb2Text = "Mirror FB2 reader fixture — сохранённый текст книги.";
+    const fb2Xml = `<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description><title-info><book-title>Mirror FB2 Test</book-title></title-info></description>
+  <body><section><title><p>Глава первая</p></title><p>${fb2Text}</p></section></body>
+</FictionBook>`;
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.fb2",
+      mimeType: "application/x-fictionbook+xml",
+      buffer: Buffer.from(fb2Xml, "utf8"),
+    });
+    await page.getByText(fb2Text, { exact: false }).waitFor({ timeout: 15_000 });
+    process.stdout.write("mobile: standalone FB2 reader import verified.\\n");
+
+    const epubZip = new JSZip();
+    epubZip.file("mimetype", "application/epub+zip", { compression: "STORE" });
+    epubZip.file("META-INF/container.xml", `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`);
+    epubZip.file("OEBPS/content.opf", `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">mirror-epub-fixture</dc:identifier><dc:title>Mirror EPUB Test</dc:title><dc:language>en</dc:language></metadata>
+  <manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest>
+  <spine><itemref idref="chapter"/></spine>
+</package>`);
+    const epubText = "Mirror EPUB reader fixture — глава успешно прочитана.";
+    epubZip.file("OEBPS/chapter.xhtml", `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><h1>Test chapter</h1><p>${epubText}</p></body></html>`);
+    const epubBytes = await epubZip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.epub",
+      mimeType: "application/epub+zip",
+      buffer: epubBytes,
+    });
+    await page.getByText(epubText, { exact: false }).waitFor({ timeout: 30_000 });
+    process.stdout.write("mobile: EPUB archive import verified.\\n");
+
+    const docxZip = new JSZip();
+    docxZip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`);
+    docxZip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`);
+    const docxText = "Mirror DOCX reader fixture — текст документа найден.";
+    docxZip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${docxText}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`);
+    const docxBytes = await docxZip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: docxBytes,
+    });
+    await page.getByText(docxText, { exact: false }).waitFor({ timeout: 30_000 });
+    process.stdout.write("mobile: DOCX reader import verified.\\n");
+
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
+    await page.getByText(docxText, { exact: false }).waitFor({ timeout: 15_000 });
+    process.stdout.write("mobile: structured ebook import shelf persistence verified.\\n");
+
     // Verify that reader preferences and bookmarks survive a full reload too.
     await page.getByRole("button", { name: "Закладка", exact: true }).click();
     await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor();
     await page.getByRole("button", { name: "Камень", exact: true }).click();
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
-    await page.getByText("Mirror reader upload persistence check.", { exact: false }).waitFor({ timeout: 15_000 });
+    await page.getByText(docxText, { exact: false }).waitFor({ timeout: 15_000 });
     await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor({ timeout: 15_000 });
     const graphiteTheme = page.getByRole("button", { name: "Камень", exact: true });
     assert.match(await graphiteTheme.getAttribute("class") || "", /btn-primary/, "Reader theme preference did not survive reload");
