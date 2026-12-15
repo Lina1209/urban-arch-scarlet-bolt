@@ -1,5 +1,5 @@
-import { phrase, shouldTranslate } from "@/lib/mirror/file-markup";
-import { previewPathPrefix } from "@/lib/preview-path-prefix";
+import { phrase, shouldTranslate } from "./file-markup.ts";
+import { previewPathPrefix } from "../preview-path-prefix.ts";
 import { isWhitePaper } from "./pdf-background";
 
 export type PdfLine = {
