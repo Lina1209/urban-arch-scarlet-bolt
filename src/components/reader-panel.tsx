@@ -142,7 +142,7 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
             <input
               ref={fileRef}
               type="file"
-              accept=".txt,.md,.rtf,.html,.htm,.doc,.docx,.odt,.ods,.odp,.pdf,.epub,.fb2,.fb2.zip,.zip,.xls,.xlsx,.csv,.tsv,.json,.srt,.vtt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.heic,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
+              accept=".txt,.md,.rtf,.html,.htm,.doc,.docx,.docm,.pptx,.pptm,.odt,.ods,.odp,.xlsm,.pdf,.epub,.fb2,.fb2.zip,.zip,.xls,.xlsx,.csv,.tsv,.json,.srt,.vtt,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.heic,image/*,application/pdf,application/epub+zip,application/zip,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain"
               multiple
               style={{ display: "none" }}
               onChange={(event) => {
