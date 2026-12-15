@@ -496,7 +496,7 @@ async function inspectViewport(name, viewport) {
   if (name === "desktop") {
     const routes = [
       { path: "/price", text: "Сумма только по файлу" },
-      { path: "/cabinet", text: "Только владелец" },
+      { path: "/cabinet", text: "Кабинет владельца" },
       { path: "/login", text: "Вход владельца" },
     ];
     for (const route of routes) {
