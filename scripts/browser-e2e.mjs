@@ -586,7 +586,15 @@ async function inspectViewport(name, viewport) {
     assert.match(readerPdfTextDownload.suggestedFilename(), /\.txt$/i);
     await originalPdfViewer.getByRole("button", { name: "К тексту", exact: true }).click();
     await page.getByText(readerPdfText, { exact: false }).waitFor({ timeout: 15_000 });
-    process.stdout.write("mobile: original PDF viewer renders, searches, rotates, zooms and exports text.\n");
+    const [readerPdfOriginalDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "На устройство", exact: true }).click(),
+    ]);
+    assert.equal(readerPdfOriginalDownload.suggestedFilename(), "mirror-reader-fixture.pdf");
+    const readerPdfOriginalPath = await readerPdfOriginalDownload.path();
+    assert.ok(readerPdfOriginalPath, "Original PDF download did not produce a file");
+    assert.deepEqual(readFileSync(readerPdfOriginalPath), readerPdfBytes, "Reader must preserve the original PDF bytes exactly");
+    process.stdout.write("mobile: original PDF viewer renders, searches, rotates, zooms, exports text and preserves original bytes.\n");
 
     // Verify Excel workbook import through the reader's spreadsheet parser.
     const readerWorkbook = new JSZip();
