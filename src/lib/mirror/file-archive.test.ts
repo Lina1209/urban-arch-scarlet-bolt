@@ -197,7 +197,7 @@ describe("format-preserving archive translation", () => {
     const output = await result.blob.text();
 
     assert.equal(result.filename, "standalone.ru.fb2");
-    assert.equal(result.blob.type, "application/x-fictionbook+xml");
+    assert.equal(result.blob.type, "application/x-fictionbook+xml;charset=utf-8");
     assert.match(output, /\[RU\] Standalone story/);
     assert.match(output, /\[RU\] Chapter text\./);
     assert.match(output, /<FictionBook>/);
@@ -220,7 +220,7 @@ describe("format-preserving archive translation", () => {
     const archive = await openZip(result.blob);
 
     assert.equal(result.filename, "large-test.ru.epub");
-    assert.equal(result.fragments, 25);
+    assert.equal(result.fragments, 26);
     for (const chapter of [1, 12, 24]) {
       const xml = await archive.file(`OEBPS/chapter${chapter}.xhtml`)!.async("string");
       assert.match(xml, new RegExp(`\\[RU\\] Chapter ${chapter}`));
