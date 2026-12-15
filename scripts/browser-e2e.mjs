@@ -229,7 +229,15 @@ async function inspectViewport(name, viewport) {
       mimeType: "application/pdf",
       buffer: sourcePdfBytes,
     });
-    await page.getByText("Файл: mirror-two-page", { exact: true }).waitFor({ timeout: 20_000 });
+    try {
+      await page.getByText("Файл: mirror-two-page", { exact: true }).waitFor({ timeout: 20_000 });
+    } catch {
+      const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 3000);
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(
+        `PDF upload/extraction did not finish. Body: ${body}. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Failed requests: ${requestFailures.join(" | ")}.`,
+      );
+    }
     await page.locator("label.field").filter({ hasText: "С языка" }).locator("select").selectOption("en");
     await page.locator("label.field").filter({ hasText: "На язык" }).locator("select").selectOption("ru");
     await page.getByRole("button", { name: "Перевести", exact: true }).click();
