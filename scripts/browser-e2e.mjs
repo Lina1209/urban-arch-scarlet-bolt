@@ -493,6 +493,26 @@ async function inspectViewport(name, viewport) {
     );
   }
 
+  if (name === "desktop") {
+    const routes = [
+      { path: "/price", text: "Сумма только по файлу" },
+      { path: "/cabinet", text: "Кабинет владельца" },
+      { path: "/login", text: "Вход владельца" },
+    ];
+    for (const route of routes) {
+      const routeResponse = await page.goto(new URL(route.path, baseUrl).href, {
+        waitUntil: "domcontentloaded",
+        timeout: 15_000,
+      });
+      assert.ok(
+        routeResponse && routeResponse.status() < 400,
+        `desktop: ${route.path} did not load successfully (HTTP ${routeResponse?.status() ?? "none"})`,
+      );
+      await page.getByText(route.text, { exact: false }).first().waitFor({ state: "visible", timeout: 15_000 });
+      process.stdout.write(`desktop: ${route.path} route and expected content verified.\\n`);
+    }
+  }
+
   assert.deepEqual(pageErrors, [], `${name}: uncaught browser errors: ${pageErrors.join("; ")}`);
   await page.close();
   return { name, ...dimensions, pageErrors, consoleErrors, requestFailures, reverseFallbackStatus };
