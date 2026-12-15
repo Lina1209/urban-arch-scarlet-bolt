@@ -103,7 +103,7 @@ export function PdfOriginalViewer({ bookId, onClose }: { bookId: string; onClose
         const canvas = thumbs.current.get(number);
         if (!canvas) continue;
         const pdfPage = await pdf.getPage(number);
-        const viewport = pdfPage.getViewport({ scale: 0.12 });
+        const viewport = pdfPage.getViewport({ scale: 0.12, rotation });
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
         await pdfPage.render({ canvas, viewport }).promise;
