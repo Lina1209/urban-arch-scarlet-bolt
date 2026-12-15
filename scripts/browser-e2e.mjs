@@ -569,6 +569,32 @@ async function inspectViewport(name, viewport) {
     });
     await page.getByText(readerPdfText, { exact: false }).waitFor({ timeout: 45_000 });
     process.stdout.write("mobile: PDF text extraction and reader import verified.\\n");
+    await page.getByRole("button", { name: "Оригинал PDF", exact: true }).click();
+    const originalPdfViewer = page.getByRole("region", { name: "Просмотр оригинального PDF" });
+    await originalPdfViewer.waitFor({ state: "visible", timeout: 15_000 });
+    await originalPdfViewer.getByText("1 / 1", { exact: true }).waitFor({ timeout: 15_000 });
+    await originalPdfViewer.getByRole("textbox", { name: "Поиск по PDF" }).fill("fixture");
+    await originalPdfViewer.getByRole("button", { name: "Найти", exact: true }).click();
+    await originalPdfViewer.getByText("Найдено страниц: 1", { exact: true }).waitFor({ timeout: 15_000 });
+    await originalPdfViewer.getByRole("button", { name: "Поворот", exact: true }).click();
+    await originalPdfViewer.getByRole("button", { name: "А+", exact: true }).click();
+    assert.equal(await originalPdfViewer.locator("canvas:visible").count(), 1, "PDF viewer should render one visible original page on mobile");
+    const [readerPdfTextDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      originalPdfViewer.getByRole("button", { name: "Текст TXT", exact: true }).click(),
+    ]);
+    assert.match(readerPdfTextDownload.suggestedFilename(), /\.txt$/i);
+    await originalPdfViewer.getByRole("button", { name: "К тексту", exact: true }).click();
+    await page.getByText(readerPdfText, { exact: false }).waitFor({ timeout: 15_000 });
+    const [readerPdfOriginalDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "На устройство", exact: true }).click(),
+    ]);
+    assert.equal(readerPdfOriginalDownload.suggestedFilename(), "mirror-reader-fixture.pdf");
+    const readerPdfOriginalPath = await readerPdfOriginalDownload.path();
+    assert.ok(readerPdfOriginalPath, "Original PDF download did not produce a file");
+    assert.deepEqual(readFileSync(readerPdfOriginalPath), readerPdfBytes, "Reader must preserve the original PDF bytes exactly");
+    process.stdout.write("mobile: original PDF viewer renders, searches, rotates, zooms, exports text and preserves original bytes.\n");
 
     // Verify Excel workbook import through the reader's spreadsheet parser.
     const readerWorkbook = new JSZip();

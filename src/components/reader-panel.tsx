@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { paginate, SAMPLE_TEXT, type ReaderAlign, type ReaderFont, type ReaderTheme } from "@/lib/mirror/model";
+import { PdfOriginalViewer } from "@/components/pdf-original-viewer";
 import { extractFile } from "@/lib/mirror/parse";
 import { getOriginalFile, removeOriginalFile, saveOriginalFile } from "@/lib/mirror/original-files";
 import { useMirror } from "@/lib/mirror/store";
@@ -31,6 +32,7 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
   const [selection, setSelection] = useState("");
   const [gloss, setGloss] = useState("");
   const [speaking, setSpeaking] = useState(false);
+  const [showOriginalPdf, setShowOriginalPdf] = useState(false);
   const book = data.books.find((item) => item.id === bookId) ?? null;
   const pages = useMemo(() => (book ? paginate(book.text, 1100) : []), [book]);
   const page = Math.min(book?.page ?? 0, Math.max(pages.length - 1, 0));
@@ -40,6 +42,10 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
   useEffect(() => {
     if (initialBook) setBookId(initialBook);
   }, [initialBook]);
+
+  useEffect(() => {
+    setShowOriginalPdf(false);
+  }, [book?.id]);
 
   useEffect(() => {
     let lock: WakeLockSentinel | null = null;
@@ -202,6 +208,9 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
                 <button type="button" className="btn btn-ghost" onClick={download}>
                   На устройство
                 </button>
+                {/\.pdf$/i.test(book.origin) ? (
+                  <button type="button" className="btn btn-ghost" onClick={() => setShowOriginalPdf(true)}>Оригинал PDF</button>
+                ) : null}
                 <button type="button" className="btn btn-ghost" onClick={() => data.toggleBookmark(book.id, page)}>
                   {saved ? "Закладка есть" : "Закладка"}
                 </button>
@@ -217,6 +226,10 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
               </div>
             </div>
 
+            {showOriginalPdf ? (
+              <PdfOriginalViewer bookId={book.id} onClose={() => setShowOriginalPdf(false)} />
+            ) : (
+              <>
             <div className="flex flex-wrap gap-2 border-b border-line/60 px-4 py-3">
               {THEMES.map((theme) => (
                 <button
@@ -302,6 +315,8 @@ export function ReaderPanel({ initialBook }: { initialBook: string }) {
                 Дальше
               </button>
             </div>
+              </>
+            )}
           </>
         ) : (
           <div className="reader-page m-4 p-6">
