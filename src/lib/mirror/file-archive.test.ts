@@ -240,7 +240,7 @@ describe("format-preserving archive translation", () => {
           "[Content_Types].xml": "<Types/>",
           "word/document.xml": "<w:document><w:body><w:p><w:r><w:t>Macro Word text</w:t></w:r></w:p></w:body></w:document>",
           "word/vbaProject.bin": vba,
-          "word/styles.xml": "<w:styles><w:style w:styleId=\\"Normal\\"/></w:styles>",
+          "word/styles.xml": '<w:styles><w:style w:styleId="Normal"/></w:styles>',
         },
         textPath: "word/document.xml",
         expected: "Macro Word text",
