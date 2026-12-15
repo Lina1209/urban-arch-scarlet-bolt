@@ -578,7 +578,7 @@ async function inspectViewport(name, viewport) {
     await originalPdfViewer.getByText("Найдено страниц: 1", { exact: true }).waitFor({ timeout: 15_000 });
     await originalPdfViewer.getByRole("button", { name: "Поворот", exact: true }).click();
     await originalPdfViewer.getByRole("button", { name: "А+", exact: true }).click();
-    assert.equal(await originalPdfViewer.locator("canvas").count(), 1, "PDF viewer should render the original page on mobile");
+    assert.equal(await originalPdfViewer.locator("canvas:visible").count(), 1, "PDF viewer should render one visible original page on mobile");
     const [readerPdfTextDownload] = await Promise.all([
       page.waitForEvent("download"),
       originalPdfViewer.getByRole("button", { name: "Текст TXT", exact: true }).click(),
