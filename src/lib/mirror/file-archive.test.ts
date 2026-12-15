@@ -230,4 +230,58 @@ describe("format-preserving archive translation", () => {
     assert.equal(Object.keys(archive.files).filter((name) => name.endsWith(".xhtml")).length, 24);
   });
 
+  it("translates macro-enabled Office files while preserving VBA project bytes and package assets", async () => {
+    const vba = new Uint8Array([0, 86, 66, 65, 0, 255, 13, 10]);
+    const cases = [
+      {
+        name: "macro.docm",
+        mime: "application/vnd.ms-word.document.macroEnabled.12",
+        entries: {
+          "[Content_Types].xml": "<Types/>",
+          "word/document.xml": "<w:document><w:body><w:p><w:r><w:t>Macro Word text</w:t></w:r></w:p></w:body></w:document>",
+          "word/vbaProject.bin": vba,
+          "word/styles.xml": "<w:styles><w:style w:styleId=\\"Normal\\"/></w:styles>",
+        },
+        textPath: "word/document.xml",
+        expected: "Macro Word text",
+      },
+      {
+        name: "macro.xlsm",
+        mime: "application/vnd.ms-excel.sheet.macroEnabled.12",
+        entries: {
+          "[Content_Types].xml": "<Types/>",
+          "xl/workbook.xml": "<workbook/>",
+          "xl/sharedStrings.xml": "<sst><si><t>Macro spreadsheet text</t></si></sst>",
+          "xl/worksheets/sheet1.xml": "<worksheet><sheetData/></worksheet>",
+          "xl/vbaProject.bin": vba,
+        },
+        textPath: "xl/sharedStrings.xml",
+        expected: "Macro spreadsheet text",
+      },
+      {
+        name: "macro.pptm",
+        mime: "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
+        entries: {
+          "[Content_Types].xml": "<Types/>",
+          "ppt/presentation.xml": "<p:presentation/>",
+          "ppt/slides/slide1.xml": "<p:sld><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Macro slide text</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>",
+          "ppt/vbaProject.bin": vba,
+        },
+        textPath: "ppt/slides/slide1.xml",
+        expected: "Macro slide text",
+      },
+    ] as const;
+
+    for (const item of cases) {
+      const file = await zippedFile(item.name, item.entries);
+      const result = await translateDocument(file, "en", "ru", 4000, translate, () => {}, signal());
+      const archive = await openZip(result.blob);
+      const translatedXml = await archive.file(item.textPath)!.async("string");
+      assert.equal(result.filename, item.name.replace(/\\.(docm|xlsm|pptm)$/i, ".ru.$1"));
+      assert.equal(result.blob.type, item.mime);
+      assert.match(translatedXml, /\\[RU\\]/);
+      assert.deepEqual(new Uint8Array(await archive.file(item.name.startsWith("macro.xlsm") ? "xl/vbaProject.bin" : item.name.startsWith("macro.docm") ? "word/vbaProject.bin" : "ppt/vbaProject.bin")!.async("uint8array")), vba);
+    }
+  });
+
 });
