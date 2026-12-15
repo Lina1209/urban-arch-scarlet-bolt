@@ -118,4 +118,116 @@ describe("format-preserving archive translation", () => {
     assert.match(fb2, /\[RU\] Once upon a time\./);
     assert.deepEqual(new Uint8Array(await archive.file("images/picture.png")!.async("uint8array")), illustration);
   });
+
+  it("translates PPTX slide and notes while preserving charts, relationships and media", async () => {
+    const chart = new Uint8Array([11, 22, 33, 44, 55]);
+    const file = await zippedFile("presentation.pptx", {
+      "[Content_Types].xml": "<Types/>",
+      "_rels/.rels": "<Relationships/>",
+      "ppt/presentation.xml": "<p:presentation><p:sldIdLst/></p:presentation>",
+      "ppt/slides/slide1.xml": "<p:sld><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Quarterly results</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>",
+      "ppt/notesSlides/notesSlide1.xml": "<p:notes><a:p><a:r><a:t>Speaker notes</a:t></a:r></a:p></p:notes>",
+      "ppt/charts/chart1.xml": "<c:chartSpace><c:title><a:t>Sales chart</a:t></c:title></c:chartSpace>",
+      "ppt/media/chart.png": chart,
+      "ppt/slideLayouts/slideLayout1.xml": "<p:sldLayout type=\"title\"/>",
+    });
+
+    const result = await translateDocument(file, "en", "ru", 4000, translate, () => {}, signal());
+    const archive = await openZip(result.blob);
+    const slide = await archive.file("ppt/slides/slide1.xml")!.async("string");
+    const notes = await archive.file("ppt/notesSlides/notesSlide1.xml")!.async("string");
+    const chartXml = await archive.file("ppt/charts/chart1.xml")!.async("string");
+
+    assert.equal(result.filename, "presentation.ru.pptx");
+    assert.match(slide, /\[RU\] Quarterly results/);
+    assert.match(notes, /\[RU\] Speaker notes/);
+    assert.match(chartXml, /\[RU\] Sales chart/);
+    assert.equal(await archive.file("ppt/slideLayouts/slideLayout1.xml")!.async("string"), "<p:sldLayout type=\"title\"/>");
+    assert.deepEqual(new Uint8Array(await archive.file("ppt/media/chart.png")!.async("uint8array")), chart);
+  });
+
+  it("translates ODT, ODS and ODP content while preserving mimetype, styles and embedded assets", async () => {
+    const image = new Uint8Array([90, 80, 70, 60, 50]);
+    const cases = [
+      {
+        name: "notes.odt",
+        mime: "application/vnd.oasis.opendocument.text",
+        content: "<office:document-content><office:body><office:text><text:p>Meeting notes</text:p></office:text></office:body></office:document-content>",
+      },
+      {
+        name: "ledger.ods",
+        mime: "application/vnd.oasis.opendocument.spreadsheet",
+        content: "<office:document-content><office:body><office:spreadsheet><table:table><table:table-row><table:table-cell><text:p>Net revenue</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>",
+      },
+      {
+        name: "slides.odp",
+        mime: "application/vnd.oasis.opendocument.presentation",
+        content: "<office:document-content><office:body><office:presentation><draw:page><draw:frame><draw:text-box><text:p>Opening slide</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document-content>",
+      },
+    ];
+
+    for (const item of cases) {
+      const file = await zippedFile(item.name, {
+        mimetype: item.mime,
+        "content.xml": item.content,
+        "styles.xml": "<office:document-styles><style:style style:name=\"Title\"/></office:document-styles>",
+        "meta.xml": "<office:document-meta><dc:title>Original metadata</dc:title></office:document-meta>",
+        "Pictures/image1.png": image,
+      });
+      const result = await translateDocument(file, "en", "ru", 4000, translate, () => {}, signal());
+      const archive = await openZip(result.blob);
+      const content = await archive.file("content.xml")!.async("string");
+
+      assert.equal(result.filename, item.name.replace(/\.(odt|ods|odp)$/i, ".ru.$1"));
+      assert.match(content, /\[RU\]/);
+      assert.equal(await archive.file("mimetype")!.async("string"), item.mime);
+      assert.equal(await archive.file("styles.xml")!.async("string"), "<office:document-styles><style:style style:name=\"Title\"/></office:document-styles>");
+      assert.equal(await archive.file("meta.xml")!.async("string"), "<office:document-meta><dc:title>Original metadata</dc:title></office:document-meta>");
+      assert.deepEqual(new Uint8Array(await archive.file("Pictures/image1.png")!.async("uint8array")), image);
+    }
+  });
+
+  it("translates a standalone FB2 file without converting it to TXT or ZIP", async () => {
+    const file = new File(
+      ["<?xml version=\"1.0\"?><FictionBook><description><title-info><book-title>Standalone story</book-title></title-info></description><body><section><p>Chapter text.</p></section></body></FictionBook>"],
+      "standalone.fb2",
+      { type: "application/xml" },
+    );
+    const result = await translateDocument(file, "en", "ru", 4000, translate, () => {}, signal());
+    const output = await result.blob.text();
+
+    assert.equal(result.filename, "standalone.ru.fb2");
+    assert.equal(result.blob.type, "application/x-fictionbook+xml");
+    assert.match(output, /\[RU\] Standalone story/);
+    assert.match(output, /\[RU\] Chapter text\./);
+    assert.match(output, /<FictionBook>/);
+  });
+
+  it("processes a larger EPUB with many chapters and preserves a large cover byte-for-byte", async () => {
+    const cover = Uint8Array.from({ length: 1024 * 1024 }, (_, index) => (index * 31) % 256);
+    const entries: Record<string, string | Uint8Array> = {
+      mimetype: "application/epub+zip",
+      "META-INF/container.xml": "<container/>",
+      "OEBPS/content.opf": "<package><metadata><dc:title>Long test book</dc:title></metadata></package>",
+      "OEBPS/images/cover.jpg": cover,
+    };
+    for (let chapter = 1; chapter <= 24; chapter += 1) {
+      entries[`OEBPS/chapter${chapter}.xhtml`] =
+        `<html><body><h1>Chapter ${chapter}</h1><p>${"A paragraph with enough words for a realistic archive translation test. ".repeat(8)}</p></body></html>`;
+    }
+    const file = await zippedFile("large-test.epub", entries);
+    const result = await translateDocument(file, "en", "ru", 4000, translate, () => {}, signal());
+    const archive = await openZip(result.blob);
+
+    assert.equal(result.filename, "large-test.ru.epub");
+    assert.equal(result.fragments, 25);
+    for (const chapter of [1, 12, 24]) {
+      const xml = await archive.file(`OEBPS/chapter${chapter}.xhtml`)!.async("string");
+      assert.match(xml, new RegExp(`\\[RU\\] Chapter ${chapter}`));
+    }
+    assert.deepEqual(new Uint8Array(await archive.file("OEBPS/images/cover.jpg")!.async("uint8array")), cover);
+    assert.equal(await archive.file("mimetype")!.async("string"), "application/epub+zip");
+    assert.equal(Object.keys(archive.files).filter((name) => name.endsWith(".xhtml")).length, 24);
+  });
+
 });
