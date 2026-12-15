@@ -1,6 +1,6 @@
-import { phrase, shouldTranslate } from "@/lib/mirror/file-markup";
-import { previewPathPrefix } from "@/lib/preview-path-prefix";
-import { isWhitePaper } from "./pdf-background";
+import { phrase, shouldTranslate } from "./file-markup.ts";
+import { previewPathPrefix } from "../preview-path-prefix.ts";
+import { isWhitePaper } from "./pdf-background.ts";
 
 export type PdfLine = {
   x: number;
@@ -57,7 +57,7 @@ function prefixAsset(url: string): string {
 
 let workerReady: Promise<typeof import("pdfjs-dist")> | null = null;
 
-function loadPdfjs(): Promise<typeof import("pdfjs-dist")> {
+export function loadPdfjs(): Promise<typeof import("pdfjs-dist")> {
   workerReady ??= (async () => {
     const [pdfjs, worker] = await Promise.all([
       import("pdfjs-dist"),
