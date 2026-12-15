@@ -231,28 +231,33 @@ async function readPresentation(buf: ArrayBuffer, name: string): Promise<Extract
   const JSZip = (window as unknown as { JSZip: { loadAsync: (data: ArrayBuffer) => Promise<{ files: Record<string, { dir?: boolean; async: (type: "string") => Promise<string> }> }> } }).JSZip;
   const zip = await JSZip.loadAsync(buf);
   const slidePaths = Object.keys(zip.files)
-    .filter((path) => /^ppt\\/slides\\/slide\\d+\\.xml$/i.test(path) && !zip.files[path].dir)
+    .filter((path) => {
+      const base = path.split("/").pop() || "";
+      return path.startsWith("ppt/slides/") && base.startsWith("slide") && base.endsWith(".xml") && /^\d+$/i.test(base.slice(5, -4)) && !zip.files[path].dir;
+    })
     .sort((left, right) => {
-      const a = Number(/slide(\\d+)\\.xml$/i.exec(left)?.[1] || 0);
-      const b = Number(/slide(\\d+)\\.xml$/i.exec(right)?.[1] || 0);
+      const a = Number((left.split("/").pop() || "").slice(5, -4));
+      const b = Number((right.split("/").pop() || "").slice(5, -4));
       return a - b;
     });
   if (!slidePaths.length) throw new Error("В презентации PowerPoint не найдены слайды.");
   const parts: string[] = [];
   for (const path of slidePaths) {
-    const xml = await zip.files[path].async("string");
-    const text = htmlToText(xml);
+    const text = htmlToText(await zip.files[path].async("string"));
     if (text) parts.push(text);
   }
   const notePaths = Object.keys(zip.files)
-    .filter((path) => /^ppt\\/notesSlides\\/notesSlide\\d+\\.xml$/i.test(path) && !zip.files[path].dir)
+    .filter((path) => {
+      const base = path.split("/").pop() || "";
+      return path.startsWith("ppt/notesSlides/") && base.startsWith("notesSlide") && base.endsWith(".xml") && /^\d+$/i.test(base.slice(10, -4)) && !zip.files[path].dir;
+    })
     .sort();
   for (const path of notePaths) {
     const text = htmlToText(await zip.files[path].async("string"));
     if (text) parts.push(text);
   }
   if (!parts.length) throw new Error("В презентации PowerPoint не найден текст.");
-  return { text: parts.join("\\n\\n"), title: name.replace(/\\.[^.]+$/, "") || "Презентация", physicalPages: slidePaths.length };
+  return { text: parts.join("\n\n"), title: name.replace(/\.[^.]+$/, "") || "Презентация", physicalPages: slidePaths.length };
 }
 
 async function readPdf(buf: ArrayBuffer, onProgress: (label: string) => void, forceOcr = false) {
