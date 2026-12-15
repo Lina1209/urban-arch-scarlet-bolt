@@ -196,6 +196,65 @@ async function inspectViewport(name, viewport) {
       }
     }
 
+    const sourceImageDataUrl = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1600;
+      canvas.height = 320;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Could not create PNG fixture");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#171512";
+      context.font = "bold 92px Arial";
+      context.fillText("HELLO MIRROR", 90, 190);
+      return canvas.toDataURL("image/png");
+    });
+    const sourceImageBytes = Buffer.from(sourceImageDataUrl.split(",")[1], "base64");
+    await fileInput.setInputFiles({
+      name: "mirror-image.png",
+      mimeType: "image/png",
+      buffer: sourceImageBytes,
+    });
+    try {
+      await page.waitForFunction(() => document.body.innerText.includes("Файл: mirror-image"), null, { timeout: 90_000 });
+    } catch {
+      const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 2500);
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(`PNG OCR extraction did not finish. Body: ${body}. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}.`);
+    }
+    await page.locator("label.field").filter({ hasText: "С языка" }).locator("select").selectOption("en");
+    await page.locator("label.field").filter({ hasText: "На язык" }).locator("select").selectOption("ru");
+    await page.getByRole("button", { name: "Перевести", exact: true }).click();
+    process.stdout.write("desktop: PNG OCR translation requested.\n");
+    try {
+      await page.waitForFunction(() => {
+        const element = document.querySelector('section[aria-live="polite"] .whitespace-pre-wrap');
+        const value = element?.textContent?.trim() || "";
+        return value.length > 0 && value !== "После перевода здесь будет весь текст.";
+      }, null, { timeout: 90_000 });
+    } catch {
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(`PNG translation did not finish. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}.`);
+    }
+    const [imageDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Скачать PNG", exact: true }).click(),
+    ]);
+    assert.match(imageDownload.suggestedFilename(), /\.png$/i);
+    const downloadedImagePath = await imageDownload.path();
+    assert.ok(downloadedImagePath, "PNG download did not produce a file");
+    const outputImageBytes = readFileSync(downloadedImagePath);
+    const outputImageDataUrl = `data:image/png;base64,${outputImageBytes.toString("base64")}`;
+    const outputImageSize = await page.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return { width: image.naturalWidth, height: image.naturalHeight };
+    }, outputImageDataUrl);
+    assert.deepEqual(outputImageSize, { width: 1600, height: 320 }, "PNG export changed the original image dimensions");
+    assert.ok(outputImageBytes.byteLength > 1000, "PNG export is unexpectedly small");
+    process.stdout.write(`desktop: PNG export verified (${imageDownload.suggestedFilename()}, ${outputImageSize.width}×${outputImageSize.height}).\n`);
+
     const imageDataUrl = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = 180;
