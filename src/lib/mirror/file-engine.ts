@@ -119,7 +119,7 @@ async function translateWithRecovery(
     }
     return result.map((value) => value.trim());
   } catch (error) {
-    if (signal.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
+    if (signal.aborted || (error instanceof Error && (error.name === "AbortError" || error.name === "RateLimitError"))) throw error;
     if (texts.length > 1) {
       const middle = Math.ceil(texts.length / 2);
       const left = await translateWithRecovery(texts.slice(0, middle), translatePieces, signal);
