@@ -468,8 +468,57 @@ async function inspectViewport(name, viewport) {
     await page.getByText(docxText, { exact: false }).waitFor({ timeout: 30_000 });
     process.stdout.write("mobile: DOCX reader import verified.\\n");
 
+    // Exercise additional document formats supported by the reader parser.
+    const rtfText = "Mirror RTF reader fixture — текст форматированного документа.";
+    const slash = String.fromCharCode(92);
+    const rtfEncodedText = Array.from(rtfText, (character) => {
+      const code = character.codePointAt(0) ?? 0;
+      if (code < 128) return character;
+      if (code > 0xffff) {
+        const point = code - 0x10000;
+        const high = 0xd800 + (point >> 10);
+        const low = 0xdc00 + (point & 0x3ff);
+        return `${slash}u${high > 32767 ? high - 65536 : high}?${slash}u${low > 32767 ? low - 65536 : low}?`;
+      }
+      return `${slash}u${code > 32767 ? code - 65536 : code}?`;
+    }).join("");
+    const rtfSource = "{" + slash + "rtf1" + slash + "ansi" + slash + "deff0 {" + slash + "fonttbl {" + slash + "f0 Arial;}}" + slash + "f0" + slash + "fs24 " + rtfEncodedText + "}";
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.rtf",
+      mimeType: "application/rtf",
+      buffer: Buffer.from(rtfSource, "utf8"),
+    });
+    await page.getByText(rtfText, { exact: false }).waitFor({ timeout: 15_000 });
+    process.stdout.write("mobile: RTF reader import verified.\\n");
+
+    const htmlText = "Mirror HTML reader fixture — текст веб-страницы извлечён.";
+    const htmlSource = `<!doctype html><html lang="ru"><head><title>Mirror HTML Test</title><style>.hidden{display:none}</style></head><body><h1>Проверка HTML</h1><p>${htmlText}</p><script>throw new Error("script must not be executed")</script></body></html>`;
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.html",
+      mimeType: "text/html",
+      buffer: Buffer.from(htmlSource, "utf8"),
+    });
+    await page.getByText(htmlText, { exact: false }).waitFor({ timeout: 15_000 });
+    process.stdout.write("mobile: HTML reader import verified.\\n");
+
+    const odtZip = new JSZip();
+    odtZip.file("mimetype", "application/vnd.oasis.opendocument.text", { compression: "STORE" });
+    const odtText = "Mirror ODT reader fixture — текст офисного документа найден.";
+    odtZip.file("content.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+  <office:body><office:text><text:h>Проверка ODT</text:h><text:p>${odtText}</text:p></office:text></office:body>
+</office:document-content>`);
+    const odtBytes = await odtZip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    await readerFileInput.setInputFiles({
+      name: "mirror-reader-fixture.odt",
+      mimeType: "application/vnd.oasis.opendocument.text",
+      buffer: odtBytes,
+    });
+    await page.getByText(odtText, { exact: false }).waitFor({ timeout: 20_000 });
+    process.stdout.write("mobile: ODT reader import verified.\\n");
+
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
-    await page.getByText(docxText, { exact: false }).waitFor({ timeout: 15_000 });
+    await page.getByText(odtText, { exact: false }).waitFor({ timeout: 15_000 });
     process.stdout.write("mobile: structured ebook import shelf persistence verified.\\n");
 
     // Verify that reader preferences and bookmarks survive a full reload too.
@@ -477,7 +526,7 @@ async function inspectViewport(name, viewport) {
     await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor();
     await page.getByRole("button", { name: "Камень", exact: true }).click();
     await page.reload({ waitUntil: "domcontentloaded", timeout: 15_000 });
-    await page.getByText(docxText, { exact: false }).waitFor({ timeout: 15_000 });
+    await page.getByText(odtText, { exact: false }).waitFor({ timeout: 15_000 });
     await page.getByRole("button", { name: "Закладка есть", exact: true }).waitFor({ timeout: 15_000 });
     const graphiteTheme = page.getByRole("button", { name: "Камень", exact: true });
     assert.match(await graphiteTheme.getAttribute("class") || "", /btn-primary/, "Reader theme preference did not survive reload");
