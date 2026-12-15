@@ -256,7 +256,7 @@ async function readPdf(buf: ArrayBuffer, onProgress: (label: string) => void, fo
       continue;
     }
     try {
-      await page.render({ canvasContext: ctx, viewport }).promise;
+      await page.render({ canvas, viewport }).promise;
       const recognized = await ocrImage(canvas);
       const pageText = preferRecognizedText(text, recognized);
       if (pageText) parts.push(pageText);
@@ -285,7 +285,7 @@ type PdfDocument = {
   getPage: (n: number) => Promise<{
     getTextContent: () => Promise<{ items: Array<{ str?: string }> }>;
     getViewport: (opts: { scale: number }) => { width: number; height: number };
-    render: (opts: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void> };
+    render: (opts: { canvas: HTMLCanvasElement; viewport: { width: number; height: number } }) => { promise: Promise<void> };
     cleanup?: () => void;
   }>;
 };
