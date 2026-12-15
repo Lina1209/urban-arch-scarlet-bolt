@@ -460,7 +460,15 @@ async function inspectViewport(name, viewport) {
       buffer: epubBytes,
     });
     await page.getByText(epubText, { exact: false }).waitFor({ timeout: 30_000 });
-    process.stdout.write("mobile: EPUB archive import verified.\\n");
+    const [epubOriginalDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "На устройство", exact: true }).click(),
+    ]);
+    assert.equal(epubOriginalDownload.suggestedFilename(), "mirror-reader-fixture.epub");
+    const epubOriginalPath = await epubOriginalDownload.path();
+    assert.ok(epubOriginalPath, "EPUB original download did not produce a file");
+    assert.deepEqual(readFileSync(epubOriginalPath), epubBytes, "EPUB reader download must preserve the complete original archive");
+    process.stdout.write("mobile: EPUB archive is downloaded byte-for-byte unchanged.\\n");
 
     const docxZip = new JSZip();
     docxZip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
