@@ -186,6 +186,16 @@ async function inspectViewport(name, viewport) {
       reverseFallbackStatus = "translated";
       process.stdout.write(`desktop: Russian-to-English fallback result rendered (${reverseTranslation.length} chars).\n`);
 
+    } catch (error) {
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      if (alerts.some((message) => /Открытый канал перевода сейчас не отвечает|MyMemory ограничил частоту запросов|MyMemory исчерпал бесплатную квоту/i.test(message))) {
+        reverseFallbackStatus = "rate-limited";
+        process.stdout.write("WARNING: MyMemory returned its rate-limit/unavailable alert for RU→EN; the app handled it without a browser crash.\n");
+      } else {
+        throw new Error(`Russian-to-English fallback did not finish. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Cause: ${error?.message || error}`);
+      }
+    }
+
     const imageDataUrl = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = 180;
@@ -254,15 +264,6 @@ async function inspectViewport(name, viewport) {
     assert.equal(Math.round(firstPageSize.height), 792);
     assert.ok(outputPdfBytes.byteLength > 1000, "PDF export is unexpectedly small");
     process.stdout.write(`desktop: two-page PDF export verified (${pdfDownload.suggestedFilename()}, ${outputPdf.getPageCount()} pages).\n`);
-    } catch (error) {
-      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
-      if (alerts.some((message) => /Открытый канал перевода сейчас не отвечает|MyMemory ограничил частоту запросов|MyMemory исчерпал бесплатную квоту/i.test(message))) {
-        reverseFallbackStatus = "rate-limited";
-        process.stdout.write("WARNING: MyMemory returned its rate-limit/unavailable alert for RU→EN; the app handled it without a browser crash.\n");
-      } else {
-        throw new Error(`Russian-to-English fallback did not finish. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}. Cause: ${error?.message || error}`);
-      }
-    }
   }
 
   if (name === "mobile") {
