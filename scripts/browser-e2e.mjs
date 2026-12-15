@@ -470,6 +470,7 @@ async function inspectViewport(name, viewport) {
 
     // Exercise additional document formats supported by the reader parser.
     const rtfText = "Mirror RTF reader fixture — текст форматированного документа.";
+    const slash = String.fromCharCode(92);
     const rtfEncodedText = Array.from(rtfText, (character) => {
       const code = character.codePointAt(0) ?? 0;
       if (code < 128) return character;
@@ -477,11 +478,11 @@ async function inspectViewport(name, viewport) {
         const point = code - 0x10000;
         const high = 0xd800 + (point >> 10);
         const low = 0xdc00 + (point & 0x3ff);
-        return `\\\\u${high > 32767 ? high - 65536 : high}?\\\\u${low > 32767 ? low - 65536 : low}?`;
+        return `${slash}u${high > 32767 ? high - 65536 : high}?${slash}u${low > 32767 ? low - 65536 : low}?`;
       }
-      return `\\\\u${code > 32767 ? code - 65536 : code}?`;
+      return `${slash}u${code > 32767 ? code - 65536 : code}?`;
     }).join("");
-    const rtfSource = "{\\\\rtf1\\\\ansi\\\\deff0 {\\\\fonttbl {\\\\f0 Arial;}}\\\\f0\\\\fs24 " + rtfEncodedText + "}";
+    const rtfSource = "{" + slash + "rtf1" + slash + "ansi" + slash + "deff0 {" + slash + "fonttbl {" + slash + "f0 Arial;}}" + slash + "f0" + slash + "fs24 " + rtfEncodedText + "}";
     await readerFileInput.setInputFiles({
       name: "mirror-reader-fixture.rtf",
       mimeType: "application/rtf",
