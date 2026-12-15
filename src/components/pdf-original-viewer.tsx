@@ -68,9 +68,7 @@ export function PdfOriginalViewer({ bookId, onClose }: { bookId: string; onClose
     const stage = stageRef.current;
     if (!pdf || !canvas || !stage) return;
     let cancelled = false;
-    let renderTask: ReturnType<LoadedPdf["document"]["getPage"]> extends Promise<infer P>
-      ? ReturnType<P["render"]> | null
-      : null = null;
+    let renderTask: { promise: Promise<void>; cancel: () => void } | null = null;
     void (async () => {
       const pdfPage = await pdf.getPage(page);
       if (cancelled) return;
