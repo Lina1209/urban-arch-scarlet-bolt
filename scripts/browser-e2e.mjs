@@ -331,6 +331,56 @@ async function inspectViewport(name, viewport) {
     assert.equal(Math.round(firstPageSize.height), 792);
     assert.ok(outputPdfBytes.byteLength > 1000, "PDF export is unexpectedly small");
     process.stdout.write(`desktop: two-page PDF export verified (${pdfDownload.suggestedFilename()}, ${outputPdf.getPageCount()} pages).\n`);
+
+    const scanPdf = await PDFDocument.create();
+    const scanImage = await scanPdf.embedPng(Buffer.from(sourceImageDataUrl.split(",")[1], "base64"));
+    for (let pageNumber = 1; pageNumber <= 7; pageNumber += 1) {
+      const scanPage = scanPdf.addPage([612, 792]);
+      scanPage.drawImage(scanImage, { x: 48, y: 520, width: 516, height: 103 });
+    }
+    const scanPdfBytes = Buffer.from(await scanPdf.save());
+    await fileInput.setInputFiles({
+      name: "mirror-seven-page-scan.pdf",
+      mimeType: "application/pdf",
+      buffer: scanPdfBytes,
+    });
+    try {
+      await page.waitForFunction(() => {
+        const labels = Array.from(document.querySelectorAll("dt"));
+        const index = labels.findIndex((element) => element.textContent?.trim() === "Страницы");
+        return index >= 0 && labels[index].nextElementSibling?.textContent?.trim() === "7";
+      }, null, { timeout: 120_000 });
+    } catch {
+      const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 3200);
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(`Seven-page scanned PDF extraction/OCR did not finish. Body: ${body}. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}.`);
+    }
+    await page.locator("label.field").filter({ hasText: "С языка" }).locator("select").selectOption("en");
+    await page.locator("label.field").filter({ hasText: "На язык" }).locator("select").selectOption("ru");
+    await page.getByRole("button", { name: "Перевести", exact: true }).click();
+    process.stdout.write("desktop: seven-page scanned PDF OCR translation requested.\n");
+    try {
+      await page.waitForFunction(() => document.body.innerText.includes("OCR обработал сканированные страницы: 7"), null, { timeout: 120_000 });
+    } catch {
+      const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 3200);
+      const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
+      throw new Error(`Seven-page scanned PDF translation/OCR did not finish. Body: ${body}. Alerts: ${alerts.join(" | ")}. Console: ${consoleErrors.join(" | ")}. Page errors: ${pageErrors.join(" | ")}.`);
+    }
+    const [scanDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Скачать PDF", exact: true }).click(),
+    ]);
+    assert.match(scanDownload.suggestedFilename(), /\.pdf$/i);
+    const scanOutputPath = await scanDownload.path();
+    assert.ok(scanOutputPath, "Scanned PDF download did not produce a file");
+    const scanOutputBytes = readFileSync(scanOutputPath);
+    const translatedScan = await PDFDocument.load(scanOutputBytes);
+    assert.equal(translatedScan.getPageCount(), 7, "Scanned PDF export truncated pages");
+    const scanPageSize = translatedScan.getPage(6).getSize();
+    assert.equal(Math.round(scanPageSize.width), 612);
+    assert.equal(Math.round(scanPageSize.height), 792);
+    process.stdout.write(`desktop: seven-page scanned PDF OCR/export verified (${scanDownload.suggestedFilename()}, ${translatedScan.getPageCount()} pages).\n`);
+
   }
 
   if (name === "mobile") {
