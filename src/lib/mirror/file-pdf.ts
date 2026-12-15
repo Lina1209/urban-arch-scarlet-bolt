@@ -1,6 +1,6 @@
 import { phrase, shouldTranslate } from "./file-markup.ts";
 import { previewPathPrefix } from "../preview-path-prefix.ts";
-import { isWhitePaper } from "./pdf-background";
+import { isWhitePaper } from "./pdf-background.ts";
 
 export type PdfLine = {
   x: number;
