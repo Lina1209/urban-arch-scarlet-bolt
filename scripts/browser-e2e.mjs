@@ -230,7 +230,7 @@ async function inspectViewport(name, viewport) {
       buffer: sourcePdfBytes,
     });
     try {
-      await page.getByText("Файл: Документ PDF", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.waitForFunction(() => document.body.innerText.includes("Файл: Документ PDF") && document.body.innerText.includes("142"), null, { timeout: 20_000 });
     } catch {
       const body = (await page.locator("body").innerText().catch(() => "")).slice(0, 3000);
       const alerts = await page.getByRole("alert").allInnerTexts().catch(() => []);
